@@ -424,7 +424,7 @@
           <div class="grid-2">
             <div class="field">
               <label for="connMax">Max. Abfahrten</label>
-              <input id="connMax" type="number" min="1" max="25" value="6" />
+              <input id="connMax" type="number" min="1" max="100" value="6" />
             </div>
             <div class="field">
               <label for="connLineFilter">Linien-Filter (optional)</label>
@@ -474,6 +474,7 @@
 
   <script>
     const STORAGE_KEY = "rmv_monitor_config_v2";
+    const MAX_DISPLAY_JOURNEYS = 100;
 
     const DEFAULT_CONNECTIONS = [
       { id: "3000001", title: "U-Bahn – Willy-Brandt-Platz", subtitle: "U1, U2, U3, U8", maxJourneys: 6, lineFilter: "", directionFilter: "" },
@@ -491,14 +492,18 @@
       }
     };
 
+    function clampJourneys(val, fallback = 6) {
+      const parsed = Number(val);
+      if (!Number.isFinite(parsed)) return fallback;
+      return Math.min(MAX_DISPLAY_JOURNEYS, Math.max(1, Math.round(parsed)));
+    }
+
     function normalizeConnection(c) {
-      const parsedMax = Number(c?.maxJourneys);
-      const maxJourneys = Number.isFinite(parsedMax) ? Math.min(25, Math.max(1, Math.round(parsedMax))) : 6;
       return {
         id: String(c?.id || "").trim(),
         title: String(c?.title || "Verbindung").trim(),
         subtitle: String(c?.subtitle || "").trim(),
-        maxJourneys,
+        maxJourneys: clampJourneys(c?.maxJourneys, 6),
         lineFilter: String(c?.lineFilter || "").trim(),
         directionFilter: String(c?.directionFilter || "").trim()
       };
@@ -541,7 +546,7 @@
       }[m]));
     }
 
-    function buildTargetUrl(extId, maxJourneys = 6) {
+    function buildTargetUrl(extId, maxJourneys = 6, durationMinutes = 0) {
       const limit = Math.min(100, Math.max(1, Number(maxJourneys) || 6));
       const params = new URLSearchParams({
         accessId: config.apiKey.trim(),
@@ -549,6 +554,9 @@
         maxJourneys: String(limit),
         format: "json"
       });
+      if (durationMinutes > 0) {
+        params.set("duration", String(durationMinutes));
+      }
       return `https://www.rmv.de/hapi/departureBoard?${params.toString()}`;
     }
 
@@ -620,19 +628,27 @@
         .filter(Boolean);
     }
 
+    function normalizeLineToken(value) {
+      return String(value || "")
+        .toLowerCase()
+        .replace(/^(tram|str|bus)\s+/i, "")
+        .replace(/\s+/g, "");
+    }
+
     function applyConnectionFilters(rows, conn) {
       const lineFilters = parseFilterList(conn.lineFilter);
       const dirFilters = parseFilterList(conn.directionFilter);
-      const maxJourneys = Math.min(25, Math.max(1, Number(conn.maxJourneys) || 6));
+      const maxJourneys = clampJourneys(conn.maxJourneys, 6);
 
       const filtered = rows.filter(r => {
         const lineStr = String(r.line || "").toLowerCase();
-        const lineCompact = lineStr.replace(/^(tram|str|bus)\s+/i, "");
+        const lineNorm = normalizeLineToken(lineStr);
         const dirStr = String(r.direction || "").toLowerCase();
 
-        const lineOk = !lineFilters.length || lineFilters.some(f =>
-          lineStr === f || lineCompact === f || lineStr.includes(f)
-        );
+        const lineOk = !lineFilters.length || lineFilters.some(f => {
+          const fNorm = normalizeLineToken(f);
+          return lineStr === f || lineNorm === fNorm || lineStr.includes(f);
+        });
         const dirOk = !dirFilters.length || dirFilters.some(f => dirStr.includes(f));
         return lineOk && dirOk;
       });
@@ -845,12 +861,14 @@
 
       for (const conn of config.connections) {
         const hasFilters = Boolean(conn.lineFilter || conn.directionFilter);
-        const requestedLimit = hasFilters
-          ? 80
-          : Math.min(40, Math.max(1, Number(conn.maxJourneys) || 6));
+        const requestedLimit = hasFilters ? 100 : clampJourneys(conn.maxJourneys, 6);
+        const durationMinutes = hasFilters ? 120 : 0;
 
         try {
-          const resp = await fetchWithTimeout(buildRequestUrl(buildTargetUrl(conn.id, requestedLimit)), 7000);
+          const resp = await fetchWithTimeout(
+            buildRequestUrl(buildTargetUrl(conn.id, requestedLimit, durationMinutes)),
+            7000
+          );
           if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
           const data = await resp.json();
           if (data?.errorCode) throw new Error(`${data.errorText || "API Fehler"} (${data.errorCode})`);
@@ -894,8 +912,8 @@
 
           <div class="grid-2">
             <div>
-              <label>Max. Abfahrten</label>
-              <input type="number" min="1" max="25" data-max="${idx}" value="${escapeHtml(c.maxJourneys ?? 6)}" />
+              <label>Max. Abfahrten (1–100)</label>
+              <input type="number" min="1" max="100" data-max="${idx}" value="${escapeHtml(c.maxJourneys ?? 6)}" />
             </div>
             <div>
               <label>Linien-Filter (Komma)</label>
@@ -943,7 +961,7 @@
       list.querySelectorAll("[data-max]").forEach(inp => {
         inp.addEventListener("change", () => {
           const i = Number(inp.getAttribute("data-max"));
-          const val = Math.min(25, Math.max(1, Math.round(Number(inp.value) || 6)));
+          const val = clampJourneys(inp.value, 6);
           inp.value = String(val);
           config.connections[i].maxJourneys = val;
           saveConfig();
@@ -1009,7 +1027,7 @@
       const title = document.getElementById("connTitle").value.trim();
       const subtitle = document.getElementById("connSubtitle").value.trim();
       const id = document.getElementById("connId").value.trim();
-      const maxJourneys = Math.min(25, Math.max(1, Math.round(Number(document.getElementById("connMax").value) || 6)));
+      const maxJourneys = clampJourneys(document.getElementById("connMax").value, 6);
       const lineFilter = document.getElementById("connLineFilter").value.trim();
       const directionFilter = document.getElementById("connDirFilter").value.trim();
       if (!title || !id) return;
