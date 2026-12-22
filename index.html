@@ -235,16 +235,9 @@
       white-space: nowrap;
     }
 
-    .row-cancel {
-      opacity: 0.78;
-    }
+    .row-cancel { opacity: 0.78; }
 
-    .row-cancel td:not(:first-child) {
-      text-decoration: line-through;
-      text-decoration-color: #f87171;
-      color: #94a3b8;
-    }
-
+    .row-cancel td:not(:first-child),
     .row-cancel .dep-min,
     .row-cancel .dep-times span:first-child {
       text-decoration: line-through;
@@ -252,9 +245,7 @@
       color: #94a3b8;
     }
 
-    .row-cancel .line-pill {
-      opacity: 0.65;
-    }
+    .row-cancel .line-pill { opacity: 0.65; }
 
     /* Modal & Einstellungen */
     .modal-backdrop {
@@ -287,11 +278,22 @@
       border: 1px solid var(--border);
       background: var(--surface-2);
       color: var(--text);
-      padding: 10px 14px;
+      padding: 9px 13px;
       border-radius: 11px;
       font-weight: 600;
       font-size: 14px;
       cursor: pointer;
+    }
+
+    .btn.sm {
+      padding: 6px 10px;
+      font-size: 13px;
+      border-radius: 9px;
+    }
+
+    .btn.danger {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
     }
 
     .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -308,11 +310,20 @@
     }
     .tab-btn.active { background: var(--surface-2); color: var(--text); border-color: var(--accent); }
 
-    .field { margin-bottom: 13px; }
-    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    .field { margin-bottom: 12px; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 520px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
     input, select {
       width: 100%;
-      padding: 11px 12px;
+      padding: 10px 12px;
       border-radius: 11px;
       border: 1px solid var(--border);
       background: var(--bg);
@@ -320,7 +331,7 @@
       font-size: 15px;
     }
 
-    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .diag {
       margin-top: 12px;
       padding: 12px;
@@ -331,17 +342,35 @@
       white-space: pre-wrap;
       word-break: break-all;
     }
-    .conn-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 11px 12px;
-      border-radius: 12px;
+
+    .conn-card {
+      padding: 13px;
+      border-radius: 14px;
       border: 1px solid var(--border);
       background: var(--bg);
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
+
+    .conn-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .conn-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .conn-meta-note {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
     .hidden { display: none; }
   </style>
 </head>
@@ -375,19 +404,36 @@
 
       <div id="tab-connections">
         <div id="connectionsList"></div>
-        <div class="card" style="margin-top:12px;">
+
+        <div class="card" style="margin-top:14px;">
           <h2 style="font-size:16px;">Neue Verbindung hinzufügen</h2>
           <div class="field">
             <label for="connTitle">Anzeigetitel</label>
             <input id="connTitle" placeholder="z. B. S-Bahn-Abfahrten Nied Bahnhof" />
           </div>
-          <div class="field">
-            <label for="connSubtitle">Untertitel / Linien</label>
-            <input id="connSubtitle" placeholder="z. B. Linie S1, S2" />
+          <div class="grid-2">
+            <div class="field">
+              <label for="connSubtitle">Untertitel / Linien</label>
+              <input id="connSubtitle" placeholder="z. B. Linie S1, S2" />
+            </div>
+            <div class="field">
+              <label for="connId">RMV Stations-ID (extId)</label>
+              <input id="connId" placeholder="z. B. 3000049" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="connMax">Max. Abfahrten</label>
+              <input id="connMax" type="number" min="1" max="25" value="6" />
+            </div>
+            <div class="field">
+              <label for="connLineFilter">Linien-Filter (optional)</label>
+              <input id="connLineFilter" placeholder="z. B. U1, U2, Tram 12" />
+            </div>
           </div>
           <div class="field">
-            <label for="connId">RMV Stations-ID (extId)</label>
-            <input id="connId" placeholder="z. B. 3000049" />
+            <label for="connDirFilter">Richtungs-Filter (optional)</label>
+            <input id="connDirFilter" placeholder="z. B. Hauptbahnhof, Offenbach" />
           </div>
           <button class="btn" id="addConnBtn">Verbindung hinzufügen</button>
         </div>
@@ -430,9 +476,9 @@
     const STORAGE_KEY = "rmv_monitor_config_v2";
 
     const DEFAULT_CONNECTIONS = [
-      { id: "3000001", title: "U-Bahn – Willy-Brandt-Platz", subtitle: "U1, U2, U3, U8" },
-      { id: "3000002", title: "S-Bahn – Hauptwache", subtitle: "S1, S2, S3, S4, S5, S6" },
-      { id: "3000049", title: "S-Bahn-Abfahrten Nied Bahnhof", subtitle: "Linie S1, S2" }
+      { id: "3000001", title: "U-Bahn – Willy-Brandt-Platz", subtitle: "U1, U2, U3, U8", maxJourneys: 6, lineFilter: "", directionFilter: "" },
+      { id: "3000002", title: "S-Bahn – Hauptwache", subtitle: "S1, S2, S3, S4, S5, S6", maxJourneys: 6, lineFilter: "", directionFilter: "" },
+      { id: "3000049", title: "S-Bahn-Abfahrten Nied Bahnhof", subtitle: "Linie S1, S2", maxJourneys: 6, lineFilter: "", directionFilter: "" }
     ];
 
     const memoryStorage = new Map();
@@ -444,6 +490,19 @@
         try { localStorage.setItem(key, value); } catch (_) { memoryStorage.set(key, value); }
       }
     };
+
+    function normalizeConnection(c) {
+      const parsedMax = Number(c?.maxJourneys);
+      const maxJourneys = Number.isFinite(parsedMax) ? Math.min(25, Math.max(1, Math.round(parsedMax))) : 6;
+      return {
+        id: String(c?.id || "").trim(),
+        title: String(c?.title || "Verbindung").trim(),
+        subtitle: String(c?.subtitle || "").trim(),
+        maxJourneys,
+        lineFilter: String(c?.lineFilter || "").trim(),
+        directionFilter: String(c?.directionFilter || "").trim()
+      };
+    }
 
     function loadConfig() {
       const base = {
@@ -457,12 +516,13 @@
         const raw = safeStorage.get(STORAGE_KEY);
         if (!raw) return base;
         const parsed = JSON.parse(raw);
+        const list = Array.isArray(parsed.connections) && parsed.connections.length
+          ? parsed.connections.map(normalizeConnection).filter(c => c.id)
+          : DEFAULT_CONNECTIONS;
         return {
           ...base,
           ...parsed,
-          connections: Array.isArray(parsed.connections) && parsed.connections.length
-            ? parsed.connections
-            : DEFAULT_CONNECTIONS
+          connections: list.length ? list : DEFAULT_CONNECTIONS
         };
       } catch (_) {
         return base;
@@ -482,10 +542,11 @@
     }
 
     function buildTargetUrl(extId, maxJourneys = 6) {
+      const limit = Math.min(40, Math.max(1, Number(maxJourneys) || 6));
       const params = new URLSearchParams({
         accessId: config.apiKey.trim(),
         id: String(extId).trim(),
-        maxJourneys: String(maxJourneys),
+        maxJourneys: String(limit),
         format: "json"
       });
       return `https://www.rmv.de/hapi/departureBoard?${params.toString()}`;
@@ -550,6 +611,33 @@
         return parts[1];
       }
       return s;
+    }
+
+    function parseFilterList(text) {
+      return String(text || "")
+        .split(",")
+        .map(s => s.trim().toLowerCase())
+        .filter(Boolean);
+    }
+
+    function applyConnectionFilters(rows, conn) {
+      const lineFilters = parseFilterList(conn.lineFilter);
+      const dirFilters = parseFilterList(conn.directionFilter);
+      const maxJourneys = Math.min(25, Math.max(1, Number(conn.maxJourneys) || 6));
+
+      const filtered = rows.filter(r => {
+        const lineStr = String(r.line || "").toLowerCase();
+        const lineCompact = lineStr.replace(/^(tram|str|bus)\s+/i, "");
+        const dirStr = String(r.direction || "").toLowerCase();
+
+        const lineOk = !lineFilters.length || lineFilters.some(f =>
+          lineStr === f || lineCompact === f || lineStr.includes(f)
+        );
+        const dirOk = !dirFilters.length || dirFilters.some(f => dirStr.includes(f));
+        return lineOk && dirOk;
+      });
+
+      return filtered.slice(0, maxJourneys);
     }
 
     function parseDepartures(json) {
@@ -640,10 +728,16 @@
       area.innerHTML = items.map(item => {
         const rows = item.rows;
         const cancelCount = rows.filter(r => r.cancelled).length;
+        const filterInfo = [
+          item.conn.lineFilter ? `Linien: ${item.conn.lineFilter}` : "",
+          item.conn.directionFilter ? `Ziel: ${item.conn.directionFilter}` : ""
+        ].filter(Boolean).join(", ");
+
         const summary = [
           item.conn.subtitle || "",
           mode === "live" ? `${rows.length} Abfahrten` : "Vorschau-Fahrplan",
-          cancelCount > 0 ? `${cancelCount} Ausfälle` : ""
+          cancelCount > 0 ? `${cancelCount} Ausfälle` : "",
+          filterInfo ? `Filter: ${filterInfo}` : ""
         ].filter(Boolean).join(" · ");
 
         const rowsHtml = rows.length
@@ -672,7 +766,7 @@
                 </tr>
               `;
             }).join("")
-          : `<tr><td colspan="4" style="color:var(--muted);">Keine Abfahrten gefunden.</td></tr>`;
+          : `<tr><td colspan="4" style="color:var(--muted);">Keine passenden Abfahrten gefunden.</td></tr>`;
 
         const errHtml = item.error
           ? `<div class="card-err">Fehler: ${escapeHtml(item.error)}</div>`
@@ -727,14 +821,22 @@
           e.preventDefault();
           openSettings("api");
         });
-        renderCards(config.connections.map(conn => ({ conn, rows: getDemoRows(conn), error: "" })), "demo");
+        renderCards(config.connections.map(conn => ({
+          conn,
+          rows: applyConnectionFilters(getDemoRows(), conn),
+          error: ""
+        })), "demo");
         return;
       }
 
       if (config.proxyMode === "custom" && !(config.customProxy || "").trim()) {
         setBadge("err", "Proxy fehlt");
         setBanner(`<div class="banner-title">Eigener Proxy nicht gesetzt</div><div>Trage deine Cloudflare-Worker-URL unter <strong>RMV API & System</strong> ein.</div>`);
-        renderCards(config.connections.map(conn => ({ conn, rows: getDemoRows(conn), error: "Worker-URL fehlt" })), "demo");
+        renderCards(config.connections.map(conn => ({
+          conn,
+          rows: applyConnectionFilters(getDemoRows(), conn),
+          error: "Worker-URL fehlt"
+        })), "demo");
         return;
       }
 
@@ -742,17 +844,23 @@
       let errorCount = 0;
 
       for (const conn of config.connections) {
+        const hasFilters = Boolean(conn.lineFilter || conn.directionFilter);
+        const requestedLimit = hasFilters
+          ? Math.min(35, Math.max(12, (conn.maxJourneys || 6) * 3))
+          : (conn.maxJourneys || 6);
+
         try {
-          const resp = await fetchWithTimeout(buildRequestUrl(buildTargetUrl(conn.id, 6)), 7000);
+          const resp = await fetchWithTimeout(buildRequestUrl(buildTargetUrl(conn.id, requestedLimit)), 7000);
           if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
           const data = await resp.json();
           if (data?.errorCode) throw new Error(`${data.errorText || "API Fehler"} (${data.errorCode})`);
-          results.push({ conn, rows: parseDepartures(data), error: "" });
+          const parsed = parseDepartures(data);
+          results.push({ conn, rows: applyConnectionFilters(parsed, conn), error: "" });
         } catch (err) {
           errorCount++;
           results.push({
             conn,
-            rows: getDemoRows(conn),
+            rows: applyConnectionFilters(getDemoRows(), conn),
             error: err?.name === "AbortError" ? "Timeout (7s)" : (err?.message || String(err))
           });
         }
@@ -771,14 +879,56 @@
     function renderConnectionsList() {
       const list = document.getElementById("connectionsList");
       list.innerHTML = config.connections.map((c, idx) => `
-        <div class="conn-item">
-          <div>
-            <strong>${escapeHtml(c.title)}</strong><br/>
-            <span style="color:var(--muted);font-size:12px;">${escapeHtml(c.subtitle || "")} · ID ${escapeHtml(c.id)}</span>
+        <div class="conn-card">
+          <div class="conn-top">
+            <div>
+              <strong>${escapeHtml(c.title)}</strong><br/>
+              <span style="color:var(--muted);font-size:12px;">${escapeHtml(c.subtitle || "")} · ID ${escapeHtml(c.id)}</span>
+            </div>
+            <div class="conn-actions">
+              <button class="btn sm" data-up="${idx}" ${idx === 0 ? "disabled" : ""} title="Nach oben">↑</button>
+              <button class="btn sm" data-down="${idx}" ${idx === config.connections.length - 1 ? "disabled" : ""} title="Nach unten">↓</button>
+              <button class="btn sm danger" data-del="${idx}" ${config.connections.length <= 1 ? "disabled" : ""}>Löschen</button>
+            </div>
           </div>
-          <button class="btn" data-del="${idx}">Löschen</button>
+
+          <div class="grid-2">
+            <div>
+              <label>Max. Abfahrten</label>
+              <input type="number" min="1" max="25" data-max="${idx}" value="${escapeHtml(c.maxJourneys ?? 6)}" />
+            </div>
+            <div>
+              <label>Linien-Filter (Komma)</label>
+              <input type="text" data-lines="${idx}" value="${escapeHtml(c.lineFilter || "")}" placeholder="z. B. U1, S2" />
+            </div>
+          </div>
+          <div style="margin-top:8px;">
+            <label>Richtungs-Filter (Komma)</label>
+            <input type="text" data-dirs="${idx}" value="${escapeHtml(c.directionFilter || "")}" placeholder="z. B. Hauptbahnhof, Offenbach" />
+          </div>
+          <div class="conn-meta-note">Filter werden automatisch gespeichert. Leer lassen = alle anzeigen.</div>
         </div>
       `).join("");
+
+      list.querySelectorAll("[data-up]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.getAttribute("data-up"));
+          if (i <= 0) return;
+          [config.connections[i - 1], config.connections[i]] = [config.connections[i], config.connections[i - 1]];
+          saveConfig();
+          renderConnectionsList();
+        });
+      });
+
+      list.querySelectorAll("[data-down]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.getAttribute("data-down"));
+          if (i >= config.connections.length - 1) return;
+          [config.connections[i], config.connections[i + 1]] = [config.connections[i + 1], config.connections[i]];
+          saveConfig();
+          renderConnectionsList();
+        });
+      });
 
       list.querySelectorAll("[data-del]").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -787,6 +937,32 @@
           config.connections.splice(i, 1);
           saveConfig();
           renderConnectionsList();
+        });
+      });
+
+      list.querySelectorAll("[data-max]").forEach(inp => {
+        inp.addEventListener("change", () => {
+          const i = Number(inp.getAttribute("data-max"));
+          const val = Math.min(25, Math.max(1, Math.round(Number(inp.value) || 6)));
+          inp.value = String(val);
+          config.connections[i].maxJourneys = val;
+          saveConfig();
+        });
+      });
+
+      list.querySelectorAll("[data-lines]").forEach(inp => {
+        inp.addEventListener("change", () => {
+          const i = Number(inp.getAttribute("data-lines"));
+          config.connections[i].lineFilter = inp.value.trim();
+          saveConfig();
+        });
+      });
+
+      list.querySelectorAll("[data-dirs]").forEach(inp => {
+        inp.addEventListener("change", () => {
+          const i = Number(inp.getAttribute("data-dirs"));
+          config.connections[i].directionFilter = inp.value.trim();
+          saveConfig();
         });
       });
     }
@@ -833,12 +1009,18 @@
       const title = document.getElementById("connTitle").value.trim();
       const subtitle = document.getElementById("connSubtitle").value.trim();
       const id = document.getElementById("connId").value.trim();
+      const maxJourneys = Math.min(25, Math.max(1, Math.round(Number(document.getElementById("connMax").value) || 6)));
+      const lineFilter = document.getElementById("connLineFilter").value.trim();
+      const directionFilter = document.getElementById("connDirFilter").value.trim();
       if (!title || !id) return;
-      config.connections.push({ id, title, subtitle });
+      config.connections.push({ id, title, subtitle, maxJourneys, lineFilter, directionFilter });
       saveConfig();
       document.getElementById("connTitle").value = "";
       document.getElementById("connSubtitle").value = "";
       document.getElementById("connId").value = "";
+      document.getElementById("connMax").value = "6";
+      document.getElementById("connLineFilter").value = "";
+      document.getElementById("connDirFilter").value = "";
       renderConnectionsList();
     });
 
