@@ -542,7 +542,7 @@
     }
 
     function buildTargetUrl(extId, maxJourneys = 6) {
-      const limit = Math.min(40, Math.max(1, Number(maxJourneys) || 6));
+      const limit = Math.min(100, Math.max(1, Number(maxJourneys) || 6));
       const params = new URLSearchParams({
         accessId: config.apiKey.trim(),
         id: String(extId).trim(),
@@ -846,8 +846,8 @@
       for (const conn of config.connections) {
         const hasFilters = Boolean(conn.lineFilter || conn.directionFilter);
         const requestedLimit = hasFilters
-          ? Math.min(35, Math.max(12, (conn.maxJourneys || 6) * 3))
-          : (conn.maxJourneys || 6);
+          ? 80
+          : Math.min(40, Math.max(1, Number(conn.maxJourneys) || 6));
 
         try {
           const resp = await fetchWithTimeout(buildRequestUrl(buildTargetUrl(conn.id, requestedLimit)), 7000);
