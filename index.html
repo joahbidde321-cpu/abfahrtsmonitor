@@ -136,18 +136,21 @@
       text-align: left;
       padding: 0 4px 12px;
       border-bottom: 1px solid var(--border);
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    th:nth-child(1), td:nth-child(1) { width: 74px; }
-    th:nth-child(2), td:nth-child(2) { width: 54px; }
+    th:nth-child(1), td:nth-child(1) { width: 78px; }
+    th:nth-child(2), td:nth-child(2) { width: 68px; }
     th:nth-child(3), td:nth-child(3) { width: auto; }
-    th:nth-child(4), td:nth-child(4) { width: 46px; text-align: center; }
+    th:nth-child(4), td:nth-child(4) { width: 44px; text-align: center; }
     th:nth-child(5), td:nth-child(5) { width: 84px; text-align: right; }
 
     td {
       padding: 14px 4px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.06);
       vertical-align: middle;
+      overflow: hidden;
     }
 
     tr:last-child td { border-bottom: none; }
@@ -165,33 +168,47 @@
       font-size: 12px;
       color: var(--muted);
       display: flex;
-      gap: 5px;
-      align-items: center;
-      flex-wrap: nowrap;
-      white-space: nowrap;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1px;
+      line-height: 1.2;
     }
 
     .sched-strike {
       text-decoration: line-through;
-      opacity: 0.7;
+      opacity: 0.72;
+      font-size: 11px;
     }
 
     .line-pill {
       display: inline-flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-width: 44px;
-      padding: 6px 8px;
+      width: 100%;
+      max-width: 62px;
+      padding: 6px 6px;
       border-radius: 10px;
       font-weight: 800;
-      font-size: 14px;
+      font-size: 13px;
+      line-height: 1.15;
       color: #fff;
       background: #15803d;
-      white-space: nowrap;
+      text-align: center;
+      overflow: hidden;
     }
 
     .line-pill.u { background: #1d4ed8; }
     .line-pill.s { background: #15803d; }
+    .line-pill.t { background: #b91c1c; }
+    .line-pill.b { background: #475569; }
+
+    .line-prefix {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      opacity: 0.92;
+    }
 
     .dir-txt {
       font-size: 15px;
@@ -482,8 +499,9 @@
     function getDemoRows() {
       const now = Date.now();
       const samples = [
-        { min: 0, sched: 0, line: "S2", dir: "Dietzenbach Bahnhof", track: "1", delay: 0, cancelled: false },
-        { min: 8, sched: 6, line: "S1", dir: "Rödermark-Ober Roden", track: "1", delay: 2, cancelled: false },
+        { min: 0, sched: 0, line: "Tram 12", dir: "Schießhüttenstraße", track: "–", delay: 0, cancelled: false },
+        { min: 3, sched: 3, line: "U4", dir: "Enkheim", track: "–", delay: 0, cancelled: false },
+        { min: 4, sched: 3, line: "Tram 12", dir: "Rheinlandstraße", track: "–", delay: 1, cancelled: false },
         { min: 23, sched: 23, line: "S1", dir: "Offenbach (Main) Ost", track: "4", delay: 0, cancelled: true }
       ];
       return samples.map(s => {
@@ -543,7 +561,7 @@
         let minUntil = 0;
         if (aMin !== null) {
           let diff = aMin - nowMin;
-          if (diff < -180) diff += 1440; // Züge nach Mitternacht hinten einordnen
+          if (diff < -180) diff += 1440;
           sortMin = diff;
           minUntil = Math.max(0, diff);
         }
@@ -568,11 +586,37 @@
       return rows;
     }
 
-    function pillClass(line) {
-      const up = String(line).toUpperCase().trim();
-      if (up.startsWith("U")) return "line-pill u";
-      if (up.startsWith("S")) return "line-pill s";
-      return "line-pill";
+    function formatLineBadge(line) {
+      const raw = String(line || "RMV").trim();
+      const match = raw.match(/^(Tram|Bus|STR|S|U|RE|RB|ICE|IC)\s*(.+)$/i);
+      let prefix = "";
+      let main = raw;
+      let cls = "line-pill";
+
+      if (match) {
+        const kind = match[1].toUpperCase();
+        main = match[2].trim();
+        if (kind === "U") {
+          cls = "line-pill u";
+          main = `U${main}`;
+        } else if (kind === "S") {
+          cls = "line-pill s";
+          main = `S${main}`;
+        } else if (kind === "TRAM" || kind === "STR") {
+          cls = "line-pill t";
+          prefix = "Tram";
+        } else if (kind === "BUS") {
+          cls = "line-pill b";
+          prefix = "Bus";
+        }
+      } else if (raw.toUpperCase().startsWith("U")) {
+        cls = "line-pill u";
+      } else if (raw.toUpperCase().startsWith("S")) {
+        cls = "line-pill s";
+      }
+
+      const prefixHtml = prefix ? `<span class="line-prefix">${escapeHtml(prefix)}</span>` : "";
+      return `<span class="${cls}">${prefixHtml}<span>${escapeHtml(main)}</span></span>`;
     }
 
     function renderCards(items, mode) {
@@ -610,7 +654,7 @@
                       ${schedHtml}
                     </div>
                   </td>
-                  <td><span class="${pillClass(r.line)}">${escapeHtml(r.line)}</span></td>
+                  <td>${formatLineBadge(r.line)}</td>
                   <td><div class="dir-txt">${escapeHtml(r.direction)}</div></td>
                   <td class="num"><span class="track-txt">${escapeHtml(r.track)}</span></td>
                   <td class="right">${statusHtml}</td>
