@@ -24,7 +24,7 @@
 
     body {
       margin: 0;
-      padding: 18px 14px 54px;
+      padding: 18px 12px 54px;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -99,7 +99,7 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 18px;
-      padding: 18px 16px 10px;
+      padding: 16px 12px 10px;
       margin-bottom: 18px;
     }
 
@@ -134,18 +134,18 @@
       font-size: 13px;
       font-weight: 500;
       text-align: left;
-      padding: 0 5px 12px;
+      padding: 0 4px 12px;
       border-bottom: 1px solid var(--border);
     }
 
-    th:nth-child(1), td:nth-child(1) { width: 88px; }
-    th:nth-child(2), td:nth-child(2) { width: 64px; }
+    th:nth-child(1), td:nth-child(1) { width: 74px; }
+    th:nth-child(2), td:nth-child(2) { width: 54px; }
     th:nth-child(3), td:nth-child(3) { width: auto; }
-    th:nth-child(4), td:nth-child(4) { width: 58px; text-align: center; }
-    th:nth-child(5), td:nth-child(5) { width: 96px; text-align: right; }
+    th:nth-child(4), td:nth-child(4) { width: 46px; text-align: center; }
+    th:nth-child(5), td:nth-child(5) { width: 84px; text-align: right; }
 
     td {
-      padding: 14px 5px;
+      padding: 14px 4px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.06);
       vertical-align: middle;
     }
@@ -153,7 +153,7 @@
     tr:last-child td { border-bottom: none; }
 
     .dep-min {
-      font-size: 19px;
+      font-size: 18px;
       font-weight: 800;
       color: var(--text);
       line-height: 1.1;
@@ -180,8 +180,8 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 46px;
-      padding: 6px 10px;
+      min-width: 44px;
+      padding: 6px 8px;
       border-radius: 10px;
       font-weight: 800;
       font-size: 14px;
@@ -194,24 +194,26 @@
     .line-pill.s { background: #15803d; }
 
     .dir-txt {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       color: var(--text);
       line-height: 1.25;
-      overflow-wrap: anywhere;
+      overflow-wrap: normal;
+      word-break: normal;
+      hyphens: auto;
     }
 
     .track-txt {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 600;
       color: #cbd5e1;
       white-space: nowrap;
     }
 
-    .status-ok { color: #34d399; font-weight: 700; font-size: 15px; white-space: nowrap; }
-    .status-late { color: #fb7185; font-weight: 700; font-size: 15px; white-space: nowrap; }
-    .status-muted { color: var(--muted); font-weight: 700; font-size: 15px; white-space: nowrap; }
-    .status-cancel { color: #f87171; font-weight: 800; font-size: 15px; white-space: nowrap; }
+    .status-ok { color: #34d399; font-weight: 700; font-size: 14px; white-space: nowrap; }
+    .status-late { color: #fb7185; font-weight: 700; font-size: 14px; white-space: nowrap; }
+    .status-muted { color: var(--muted); font-weight: 700; font-size: 14px; white-space: nowrap; }
+    .status-cancel { color: #f87171; font-weight: 800; font-size: 14px; white-space: nowrap; }
 
     .row-cancel .dep-min,
     .row-cancel .sched-strike,
