@@ -134,20 +134,19 @@
       font-size: 13px;
       font-weight: 500;
       text-align: left;
-      padding: 0 4px 12px;
+      padding: 0 5px 12px;
       border-bottom: 1px solid var(--border);
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    th:nth-child(1), td:nth-child(1) { width: 78px; }
+    th:nth-child(1), td:nth-child(1) { width: 82px; }
     th:nth-child(2), td:nth-child(2) { width: 68px; }
     th:nth-child(3), td:nth-child(3) { width: auto; }
-    th:nth-child(4), td:nth-child(4) { width: 44px; text-align: center; }
-    th:nth-child(5), td:nth-child(5) { width: 84px; text-align: right; }
+    th:nth-child(4), td:nth-child(4) { width: 46px; text-align: center; }
 
     td {
-      padding: 14px 4px;
+      padding: 14px 5px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.06);
       vertical-align: middle;
       overflow: hidden;
@@ -178,6 +177,15 @@
       text-decoration: line-through;
       opacity: 0.72;
       font-size: 11px;
+    }
+
+    .cancel-tag {
+      margin-top: 3px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #f87171;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
     }
 
     .line-pill {
@@ -211,10 +219,10 @@
     }
 
     .dir-txt {
-      font-size: 15px;
+      font-size: 16px;
       font-weight: 700;
       color: var(--text);
-      line-height: 1.25;
+      line-height: 1.28;
       overflow-wrap: normal;
       word-break: normal;
       hyphens: auto;
@@ -227,17 +235,25 @@
       white-space: nowrap;
     }
 
-    .status-ok { color: #34d399; font-weight: 700; font-size: 14px; white-space: nowrap; }
-    .status-late { color: #fb7185; font-weight: 700; font-size: 14px; white-space: nowrap; }
-    .status-muted { color: var(--muted); font-weight: 700; font-size: 14px; white-space: nowrap; }
-    .status-cancel { color: #f87171; font-weight: 800; font-size: 14px; white-space: nowrap; }
+    .row-cancel {
+      opacity: 0.78;
+    }
+
+    .row-cancel td:not(:first-child) {
+      text-decoration: line-through;
+      text-decoration-color: #f87171;
+      color: #94a3b8;
+    }
 
     .row-cancel .dep-min,
-    .row-cancel .sched-strike,
-    .row-cancel .dir-txt,
-    .row-cancel .track-txt {
+    .row-cancel .dep-times span:first-child {
       text-decoration: line-through;
+      text-decoration-color: #f87171;
       color: #94a3b8;
+    }
+
+    .row-cancel .line-pill {
+      opacity: 0.65;
     }
 
     /* Modal & Einstellungen */
@@ -633,16 +649,11 @@
         const rowsHtml = rows.length
           ? rows.map(r => {
               const depLabel = r.min === 0 && !r.cancelled ? "Jetzt" : `${r.min} min`;
-              const statusHtml = r.cancelled
-                ? `<span class="status-cancel">Ausfall</span>`
-                : r.delay > 0
-                  ? `<span class="status-late">+${r.delay} Min.</span>`
-                  : r.min === 0 && r.time === "--:--"
-                    ? `<span class="status-muted">–</span>`
-                    : `<span class="status-ok">Pünktlich</span>`;
-
               const schedHtml = r.schedTime && r.schedTime !== r.time
                 ? `<span class="sched-strike">${escapeHtml(r.schedTime)}</span>`
+                : "";
+              const cancelHtml = r.cancelled
+                ? `<span class="cancel-tag">Ausfall</span>`
                 : "";
 
               return `
@@ -652,16 +663,16 @@
                     <div class="dep-times">
                       <span>${escapeHtml(r.time)}</span>
                       ${schedHtml}
+                      ${cancelHtml}
                     </div>
                   </td>
                   <td>${formatLineBadge(r.line)}</td>
                   <td><div class="dir-txt">${escapeHtml(r.direction)}</div></td>
                   <td class="num"><span class="track-txt">${escapeHtml(r.track)}</span></td>
-                  <td class="right">${statusHtml}</td>
                 </tr>
               `;
             }).join("")
-          : `<tr><td colspan="5" style="color:var(--muted);">Keine Abfahrten gefunden.</td></tr>`;
+          : `<tr><td colspan="4" style="color:var(--muted);">Keine Abfahrten gefunden.</td></tr>`;
 
         const errHtml = item.error
           ? `<div class="card-err">Fehler: ${escapeHtml(item.error)}</div>`
@@ -679,7 +690,6 @@
                   <th>Linie</th>
                   <th>Ziel</th>
                   <th class="num">Gleis</th>
-                  <th class="right">Verspätung</th>
                 </tr>
               </thead>
               <tbody>${rowsHtml}</tbody>
