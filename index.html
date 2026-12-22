@@ -371,6 +371,51 @@
       margin-top: 6px;
     }
 
+    .search-box {
+      padding: 12px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      margin-bottom: 14px;
+    }
+
+    .search-status {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .search-results {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .search-item {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .search-item:hover {
+      border-color: var(--accent);
+      background: var(--surface-2);
+    }
+
+    .search-item-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
     .hidden { display: none; }
   </style>
 </head>
@@ -407,6 +452,17 @@
 
         <div class="card" style="margin-top:14px;">
           <h2 style="font-size:16px;">Neue Verbindung hinzufügen</h2>
+
+          <div class="search-box">
+            <label for="stationSearchInput">Stations-Suche (RMV location.name)</label>
+            <div class="row">
+              <input id="stationSearchInput" placeholder="z. B. Nied Neumarkt oder Hauptwache" style="flex:1;" />
+              <button class="btn primary" type="button" id="stationSearchBtn">Suchen</button>
+            </div>
+            <div id="stationSearchStatus" class="search-status">Treffer füllen die Felder unten automatisch aus.</div>
+            <div id="stationSearchResults" class="search-results hidden"></div>
+          </div>
+
           <div class="field">
             <label for="connTitle">Anzeigetitel</label>
             <input id="connTitle" placeholder="z. B. S-Bahn-Abfahrten Nied Bahnhof" />
@@ -560,6 +616,16 @@
       return `https://www.rmv.de/hapi/departureBoard?${params.toString()}`;
     }
 
+    function buildLocationSearchUrl(query) {
+      const params = new URLSearchParams({
+        accessId: config.apiKey.trim(),
+        input: String(query).trim(),
+        maxNo: "10",
+        format: "json"
+      });
+      return `https://www.rmv.de/hapi/location.name?${params.toString()}`;
+    }
+
     function buildRequestUrl(targetUrl) {
       const mode = config.proxyMode;
       if (mode === "direct") return targetUrl;
@@ -578,6 +644,119 @@
         return await fetch(url, { method: "GET", signal: ctrl.signal, referrerPolicy: "no-referrer" });
       } finally {
         clearTimeout(timer);
+      }
+    }
+
+    function parseLocationHits(json) {
+      const rawList = Array.isArray(json?.stopLocationOrCoordLocation)
+        ? json.stopLocationOrCoordLocation
+        : Array.isArray(json?.StopLocation)
+          ? json.StopLocation.map(s => ({ StopLocation: s }))
+          : [];
+
+      const hits = [];
+      for (const entry of rawList) {
+        const stop = entry?.StopLocation || entry?.stopLocation || entry;
+        if (!stop || !stop.name) continue;
+        const extId = String(stop.extId || stop.id || "").trim();
+        if (!extId) continue;
+
+        const products = Array.isArray(stop.products)
+          ? stop.products
+          : Array.isArray(stop.productAtStop)
+            ? stop.productAtStop
+            : [];
+
+        const lineNames = [];
+        for (const p of products) {
+          const n = String(p?.line || p?.name || p?.catOut || "").trim();
+          if (n && !lineNames.includes(n)) lineNames.push(n);
+        }
+
+        hits.push({
+          extId,
+          name: String(stop.name).trim(),
+          subtitle: lineNames.slice(0, 6).join(", "),
+          lineFilterHint: lineNames.slice(0, 6).join(", ")
+        });
+      }
+      return hits;
+    }
+
+    function renderStationSearchResults(hits, message = "") {
+      const statusEl = document.getElementById("stationSearchStatus");
+      const listEl = document.getElementById("stationSearchResults");
+
+      if (message) statusEl.textContent = message;
+
+      if (!hits.length) {
+        listEl.innerHTML = "";
+        listEl.classList.add("hidden");
+        return;
+      }
+
+      listEl.classList.remove("hidden");
+      listEl.innerHTML = hits.map((h, i) => `
+        <button type="button" class="search-item" data-hit-idx="${i}">
+          <div><strong>${escapeHtml(h.name)}</strong></div>
+          <div class="search-item-sub">ID ${escapeHtml(h.extId)}${h.subtitle ? ` · ${escapeHtml(h.subtitle)}` : ""}</div>
+        </button>
+      `).join("");
+
+      listEl.querySelectorAll("[data-hit-idx]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const hit = hits[Number(btn.getAttribute("data-hit-idx"))];
+          if (!hit) return;
+
+          document.getElementById("connTitle").value = hit.name;
+          document.getElementById("connId").value = hit.extId;
+
+          const subEl = document.getElementById("connSubtitle");
+          if (hit.subtitle && !subEl.value.trim()) {
+            subEl.value = hit.subtitle;
+          }
+
+          const lineFilterEl = document.getElementById("connLineFilter");
+          if (hit.lineFilterHint && !lineFilterEl.value.trim()) {
+            lineFilterEl.value = hit.lineFilterHint;
+          }
+
+          statusEl.textContent = `Übernommen: ${hit.name} (ID ${hit.extId}).`;
+          listEl.classList.add("hidden");
+        });
+      });
+    }
+
+    async function runStationSearch() {
+      const query = document.getElementById("stationSearchInput").value.trim();
+      const statusEl = document.getElementById("stationSearchStatus");
+
+      if (query.length < 2) {
+        statusEl.textContent = "Bitte mindestens 2 Zeichen eingeben.";
+        return;
+      }
+      if (!config.apiKey || !config.apiKey.trim()) {
+        statusEl.textContent = "Kein RMV API-Key hinterlegt (unter RMV API & System eintragen).";
+        return;
+      }
+      if (config.proxyMode === "custom" && !(config.customProxy || "").trim()) {
+        statusEl.textContent = "Keine Worker-URL hinterlegt (unter RMV API & System eintragen).";
+        return;
+      }
+
+      statusEl.textContent = "Suche Haltestellen …";
+      try {
+        const resp = await fetchWithTimeout(buildRequestUrl(buildLocationSearchUrl(query)), 7000);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const json = await resp.json();
+        const hits = parseLocationHits(json);
+        if (!hits.length) {
+          renderStationSearchResults([], "Keine Treffer gefunden.");
+          return;
+        }
+        renderStationSearchResults(hits, `${hits.length} Treffer – antippen zum Ausfüllen:`);
+      } catch (err) {
+        renderStationSearchResults([], `Suche fehlgeschlagen: ${err?.message || String(err)}`);
       }
     }
 
@@ -1016,6 +1195,14 @@
     document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
     document.getElementById("proxyModeSelect").addEventListener("change", syncProxyFieldVisibility);
 
+    document.getElementById("stationSearchBtn").addEventListener("click", runStationSearch);
+    document.getElementById("stationSearchInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runStationSearch();
+      }
+    });
+
     document.getElementById("toggleKeyBtn").addEventListener("click", () => {
       const inp = document.getElementById("apiKeyInput");
       const isPwd = inp.type === "password";
@@ -1039,6 +1226,8 @@
       document.getElementById("connMax").value = "6";
       document.getElementById("connLineFilter").value = "";
       document.getElementById("connDirFilter").value = "";
+      document.getElementById("stationSearchInput").value = "";
+      renderStationSearchResults([], "Treffer füllen die Felder unten automatisch aus.");
       renderConnectionsList();
     });
 
