@@ -2,2232 +2,772 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Frankfurt Abfahrten" />
-  <meta name="theme-color" content="#0B0E11" />
   <title>Frankfurt Abfahrten – RMV Monitor</title>
-
   <style>
-    /* =====================================================================
-       100% EIGENSTÄNDIGES VANILLA CSS (KEINE EXTERNEN CDNs ERFORDERLICH)
-       ===================================================================== */
     :root {
-      --bg-app: #0B0E11;
-      --bg-card: #14191F;
-      --bg-card-header: #1A2028;
-      --bg-input: #0F1318;
-      --bg-hover: #1E252F;
-      --border-color: #222933;
-      --text-primary: #F3F4F6;
-      --text-secondary: #CBD5E1;
-      --text-muted: #8E9BAE;
-      --accent-blue: #38BDF8;
-      --accent-blue-btn: #0284C7;
-      --status-green: #34D399;
-      --status-orange: #F97316;
-      --status-red: #FB7185;
-      --safe-top: env(safe-area-inset-top, 12px);
-      --safe-bottom: env(safe-area-inset-bottom, 20px);
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-2: #192232;
+      --border: #263247;
+      --text: #eef3fb;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
     }
 
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
+    * { box-sizing: border-box; }
+
+    body {
       margin: 0;
-      padding: 0;
+      padding: 18px 16px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
     }
 
-    html, body {
-      background-color: var(--bg-app);
-      color: var(--text-primary);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      font-size: 16px;
-      line-height: 1.4;
-      -webkit-font-smoothing: antialiased;
-      min-height: 100vh;
-      overflow-x: hidden;
-    }
-
-    /* Verhindert übergroße SVGs in Offline-Viewern */
-    svg {
-      display: inline-block;
-      vertical-align: middle;
-      flex-shrink: 0;
-    }
-
-    .tabular-nums {
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Haupt-Container für iPhone (375px - 430px und größer) */
-    .app-container {
-      width: 100%;
-      max-width: 540px;
+    .app {
+      max-width: 720px;
       margin: 0 auto;
-      padding-top: calc(var(--safe-top) + 12px);
-      padding-bottom: calc(var(--safe-bottom) + 32px);
-      padding-left: 16px;
-      padding-right: 16px;
     }
 
-    /* =====================================================================
-       HEADER BEREICH
-       ===================================================================== */
-    .app-header {
+    .top {
       display: flex;
-      align-items: flex-start;
       justify-content: space-between;
+      align-items: flex-start;
       gap: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
     }
 
-    .header-left {
-      flex: 1;
-      min-width: 0;
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
     }
 
-    .title-row {
+    .actions {
       display: flex;
-      align-items: center;
-      flex-wrap: wrap;
       gap: 8px;
-      margin-bottom: 4px;
     }
 
-    .app-title {
-      font-size: 26px;
-      font-weight: 800;
-      letter-spacing: -0.025em;
-      color: var(--text-primary);
-      line-height: 1.15;
-    }
-
-    .mode-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.02em;
-      text-transform: uppercase;
-    }
-
-    .mode-badge.demo {
-      background-color: rgba(249, 115, 22, 0.16);
-      color: #FB923C;
-      border: 1px solid rgba(249, 115, 22, 0.35);
-    }
-
-    .mode-badge.live {
-      background-color: rgba(52, 211, 153, 0.15);
-      color: var(--status-green);
-      border: 1px solid rgba(52, 211, 153, 0.35);
-    }
-
-    .dot-pulse {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background-color: currentColor;
-    }
-
-    .app-subtitle {
-      font-size: 13px;
-      color: var(--text-muted);
-      font-weight: 400;
-    }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding-top: 2px;
-    }
-
-    .icon-btn {
+    button.icon-btn {
       width: 42px;
       height: 42px;
-      border-radius: 50%;
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-color);
-      color: var(--text-primary);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    .badge {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: background-color 0.15s ease, transform 0.1s ease;
-    }
-
-    .icon-btn:active {
-      background-color: var(--bg-hover);
-      transform: scale(0.94);
-    }
-
-    @keyframes spin360 {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-
-    .spinning {
-      animation: spin360 0.65s linear infinite;
-    }
-
-    /* =====================================================================
-       KOMPAKTER HINWEIS-BANNER (DEMO / FEHLER)
-       ===================================================================== */
-    .info-banner {
-      background-color: var(--bg-card);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      border-radius: 14px;
-      padding: 12px 14px;
-      margin-bottom: 18px;
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .info-banner.error {
-      border-color: rgba(251, 113, 133, 0.45);
-      background-color: rgba(251, 113, 133, 0.08);
-    }
-
-    .info-banner.hidden {
-      display: none;
-    }
-
-    .banner-content {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      flex: 1;
-      min-width: 0;
-    }
-
-    .banner-icon {
-      color: var(--accent-blue);
-      margin-top: 2px;
-    }
-
-    .info-banner.error .banner-icon {
-      color: var(--status-red);
-    }
-
-    .banner-text-wrap {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .banner-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--text-primary);
-      margin-bottom: 2px;
-    }
-
-    .banner-desc {
-      font-size: 12px;
-      color: var(--text-muted);
-      line-height: 1.35;
-    }
-
-    .banner-link-btn {
-      background: none;
-      border: none;
-      color: var(--accent-blue);
-      font-size: 12px;
-      font-weight: 600;
-      text-decoration: underline;
-      cursor: pointer;
-      padding: 4px 0 0 0;
-      display: inline-block;
-    }
-
-    .banner-close-btn {
-      background: none;
-      border: none;
-      color: var(--text-muted);
-      padding: 4px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    /* =====================================================================
-       STATIONS-KARTEN & ABFAHRTSTABELLE
-       ===================================================================== */
-    .stations-list {
-      display: flex;
-      flex-direction: column;
-      gap: 22px;
-    }
-
-    .station-section {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .station-heading-row {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 0 2px;
-    }
-
-    .station-title {
-      font-size: 20px;
-      font-weight: 800;
-      color: var(--text-primary);
-      letter-spacing: -0.02em;
-      line-height: 1.2;
-    }
-
-    .station-subtitle {
-      font-size: 13px;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    .station-card {
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: 16px;
-      overflow: hidden;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
-    }
-
-    /* Tabellen-Spalten-Grid: Abfahrt | Linie | Ziel | (Gleis) | Status */
-    .board-grid {
-      display: grid;
-      grid-template-columns: 84px 52px minmax(0, 1fr) 78px;
-      align-items: center;
-      gap: 8px;
-      padding-left: 14px;
-      padding-right: 14px;
-    }
-
-    .board-grid.with-track {
-      grid-template-columns: 80px 48px minmax(0, 1fr) 36px 74px;
       gap: 6px;
-    }
-
-    .board-header {
-      background-color: var(--bg-card-header);
-      border-bottom: 1px solid var(--border-color);
-      padding-top: 9px;
-      padding-bottom: 9px;
-      font-size: 11.5px;
-      font-weight: 600;
-      color: var(--text-muted);
-      letter-spacing: 0.01em;
-    }
-
-    .board-header .col-right {
-      text-align: right;
-    }
-
-    .board-header .col-center {
-      text-align: center;
-    }
-
-    .departure-row {
-      padding-top: 12px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border-color);
-      transition: background-color 0.15s ease;
-    }
-
-    .departure-row:last-child {
-      border-bottom: none;
-    }
-
-    .departure-row.cancelled {
-      opacity: 0.45;
-    }
-
-    .departure-row.cancelled .dep-countdown,
-    .departure-row.cancelled .dep-clock,
-    .departure-row.cancelled .dep-dest,
-    .departure-row.cancelled .dep-track {
-      text-decoration: line-through;
-    }
-
-    /* Spalte 1: Countdown + Uhrzeit */
-    .dep-time-col {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-    }
-
-    .dep-countdown {
-      font-size: 20px;
-      font-weight: 800;
-      color: var(--text-primary);
-      line-height: 1.15;
-      letter-spacing: -0.02em;
-    }
-
-    .dep-countdown.departed {
-      font-size: 15px;
-      font-weight: 700;
-      color: var(--text-secondary);
-    }
-
-    .dep-countdown.imminent {
-      color: var(--accent-blue);
-    }
-
-    .dep-clock {
-      font-size: 12.5px;
-      font-weight: 500;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    .dep-clock-plan {
-      text-decoration: line-through;
-      opacity: 0.65;
-      margin-left: 4px;
-      font-size: 11.5px;
-    }
-
-    /* Spalte 2: Linien-Badge */
-    .line-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 42px;
-      height: 28px;
-      padding: 0 7px;
-      border-radius: 7px;
-      font-size: 13.5px;
-      font-weight: 800;
-      color: #FFFFFF;
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-    }
-
-    /* RMV Produktfarben */
-    .line-sbahn { background-color: #0284C7; }
-    .line-ubahn { background-color: #005CA9; }
-    .line-tram  { background-color: #E30613; }
-    .line-bus   { background-color: #9E1B64; }
-    .line-bus-green { background-color: #15803D; }
-    .line-regio { background-color: #334155; }
-
-    /* Spalte 3: Ziel */
-    .dep-dest {
-      font-size: 14.5px;
-      font-weight: 600;
-      color: var(--text-primary);
-      line-height: 1.25;
-      word-break: break-word;
-    }
-
-    /* Spalte 4 (optional): Gleis */
-    .dep-track {
-      text-align: center;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-secondary);
-    }
-
-    /* Spalte 5: Verspätung / Status */
-    .dep-status {
-      text-align: right;
-      font-size: 12.5px;
-      font-weight: 700;
-      line-height: 1.2;
-    }
-
-    .status-ontime { color: var(--status-green); }
-    .status-minor  { color: var(--status-orange); }
-    .status-delay  { color: var(--status-red); }
-    .status-none   { color: var(--text-muted); font-weight: 500; }
-    .status-cancel { color: var(--status-red); font-weight: 700; }
-
-    .empty-board-msg {
-      padding: 24px 16px;
-      text-align: center;
-      color: var(--text-muted);
-      font-size: 13.5px;
-    }
-
-    /* Footer */
-    .app-footer {
-      margin-top: 28px;
-      text-align: center;
+      padding: 5px 10px;
+      border-radius: 999px;
       font-size: 12px;
-      color: var(--text-muted);
-      line-height: 1.6;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
     }
 
-    /* =====================================================================
-       EINSTELLUNGS-MODAL (FULLSCREEN / SHEET FÜR IPHONE)
-       ===================================================================== */
-    .modal-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background-color: rgba(0, 0, 0, 0.78);
-      z-index: 1000;
-      display: none;
-      flex-direction: column;
-      justify-content: flex-end;
-    }
+    .badge.demo { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .badge.live { background: rgba(34, 197, 94, 0.16); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); }
+    .badge.err  { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
 
-    .modal-overlay.open {
-      display: flex;
-    }
-
-    .modal-sheet {
-      background-color: var(--bg-app);
-      border-top: 1px solid var(--border-color);
-      border-top-left-radius: 20px;
-      border-top-right-radius: 20px;
-      width: 100%;
-      max-width: 560px;
-      margin: 0 auto;
-      height: 92vh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
-    .modal-top {
-      background-color: var(--bg-card);
-      border-bottom: 1px solid var(--border-color);
-      padding: 16px 16px 12px 16px;
-      flex-shrink: 0;
-    }
-
-    .modal-header-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+    .meta {
+      color: var(--muted);
+      font-size: 13px;
       margin-bottom: 14px;
     }
 
-    .modal-title {
-      font-size: 18px;
-      font-weight: 800;
-      color: var(--text-primary);
+    .banner {
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+      background: var(--surface);
     }
 
-    .btn-done {
-      background-color: var(--accent-blue-btn);
-      color: #FFFFFF;
-      border: none;
-      border-radius: 10px;
-      padding: 8px 14px;
-      font-size: 14px;
+    .banner.err {
+      border-color: rgba(239, 68, 68, 0.45);
+      background: rgba(127, 29, 29, 0.25);
+    }
+
+    .banner-title {
       font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .banner-link {
+      display: inline-block;
+      margin-top: 8px;
+      color: #60a5fa;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card h2 {
+      margin: 0 0 4px;
+      font-size: 18px;
+    }
+
+    .card-sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+
+    .card-err {
+      color: #fca5a5;
+      font-size: 13px;
+      margin-bottom: 10px;
+      word-break: break-word;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th, td {
+      padding: 9px 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .dep-min {
+      font-weight: 700;
+      color: #60a5fa;
+      font-size: 15px;
+    }
+
+    .dep-time {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .line-pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 12px;
+      color: #fff;
+      background: #2563eb;
+    }
+
+    .line-pill.s { background: #0284c7; }
+    .line-pill.t { background: #dc2626; }
+    .line-pill.b { background: #475569; }
+
+    .ok-txt { color: #4ade80; font-weight: 600; }
+    .late-txt { color: #fbbf24; font-weight: 600; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 14, 0.78);
+      display: none;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 20px 14px 40px;
+      overflow-y: auto;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 640px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .modal-head h2 { margin: 0; font-size: 20px; }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 11px;
+      font-weight: 600;
+      font-size: 14px;
       cursor: pointer;
     }
 
-    /* Tabs */
-    .tab-bar {
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      background-color: var(--bg-input);
-      padding: 4px;
-      border-radius: 12px;
-      border: 1px solid var(--border-color);
+      gap: 8px;
+      margin-bottom: 16px;
     }
 
     .tab-btn {
-      background: transparent;
-      border: none;
-      color: var(--text-muted);
-      font-size: 13.5px;
+      padding: 10px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
       font-weight: 700;
-      padding: 9px 8px;
-      border-radius: 9px;
       cursor: pointer;
-      transition: all 0.15s ease;
     }
 
     .tab-btn.active {
-      background-color: var(--bg-card-header);
-      color: var(--text-primary);
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: var(--accent);
     }
 
-    .modal-body {
-      flex: 1;
-      overflow-y: auto;
-      padding: 16px;
-      padding-bottom: calc(var(--safe-bottom) + 28px);
-      -webkit-overflow-scrolling: touch;
+    .field {
+      margin-bottom: 14px;
     }
 
-    .tab-pane {
-      display: none;
-      flex-direction: column;
-      gap: 16px;
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
     }
 
-    .tab-pane.active {
-      display: flex;
-    }
-
-    /* Formular-Karten & Elemente */
-    .settings-card {
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: 14px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .settings-card-title {
-      font-size: 15px;
-      font-weight: 700;
-      color: var(--text-primary);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .field-group {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .field-label {
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--text-secondary);
-    }
-
-    .field-hint {
-      font-size: 11.5px;
-      color: var(--text-muted);
-      line-height: 1.35;
-    }
-
-    .text-input, .select-input, .textarea-input {
+    input, select {
       width: 100%;
-      background-color: var(--bg-input);
-      border: 1px solid var(--border-color);
-      border-radius: 10px;
-      color: var(--text-primary);
-      font-family: inherit;
+      padding: 11px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
       font-size: 15px;
-      padding: 10px 12px;
-      outline: none;
     }
 
-    .text-input:focus, .select-input:focus, .textarea-input:focus {
-      border-color: var(--accent-blue);
-    }
-
-    .textarea-input {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12px;
-      min-height: 84px;
-      resize: vertical;
-    }
-
-    .input-with-btn {
+    .row {
       display: flex;
       gap: 8px;
-    }
-
-    .input-with-btn .text-input {
-      flex: 1;
-    }
-
-    .row-2col {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .checkbox-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 6px 0;
-      cursor: pointer;
-    }
-
-    .checkbox-row input[type="checkbox"] {
-      width: 20px;
-      height: 20px;
-      accent-color: var(--accent-blue-btn);
-    }
-
-    /* Buttons */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      border-radius: 10px;
-      font-size: 14px;
-      font-weight: 700;
-      padding: 11px 14px;
-      border: 1px solid transparent;
-      cursor: pointer;
-      transition: opacity 0.15s ease, transform 0.1s ease;
-    }
-
-    .btn:active {
-      transform: scale(0.98);
-    }
-
-    .btn-primary {
-      background-color: var(--accent-blue-btn);
-      color: #FFFFFF;
-    }
-
-    .btn-secondary {
-      background-color: var(--bg-card-header);
-      border-color: var(--border-color);
-      color: var(--text-primary);
-    }
-
-    .btn-danger {
-      background-color: rgba(251, 113, 133, 0.14);
-      border-color: rgba(251, 113, 133, 0.35);
-      color: var(--status-red);
-    }
-
-    .btn-sm {
-      padding: 7px 10px;
-      font-size: 12.5px;
-      border-radius: 8px;
-    }
-
-    /* Schnellauswahl-Chips für Frankfurter Stationen */
-    .preset-chips {
-      display: flex;
       flex-wrap: wrap;
-      gap: 6px;
     }
 
-    .chip-btn {
-      background-color: var(--bg-input);
-      border: 1px solid var(--border-color);
-      color: var(--text-secondary);
-      border-radius: 999px;
-      padding: 6px 11px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .chip-btn:active {
-      border-color: var(--accent-blue);
-      color: var(--accent-blue);
-    }
-
-    /* Suchergebnisse Dropdown */
-    .search-results {
-      background-color: var(--bg-input);
-      border: 1px solid var(--border-color);
-      border-radius: 10px;
-      max-height: 180px;
-      overflow-y: auto;
-      display: none;
-    }
-
-    .search-results.open {
-      display: block;
-    }
-
-    .search-item {
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border-color);
-      cursor: pointer;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .search-item:last-child {
-      border-bottom: none;
-    }
-
-    .search-item-name {
-      font-size: 13.5px;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-
-    .search-item-id {
-      font-size: 11.5px;
-      color: var(--text-muted);
-      font-family: monospace;
-    }
-
-    /* Konfigurierte Stations-Liste in den Einstellungen */
-    .saved-station-item {
-      background-color: var(--bg-input);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
+    .diag {
+      margin-top: 12px;
       padding: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .saved-station-info {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .saved-station-title {
-      font-size: 14.5px;
-      font-weight: 700;
-      color: var(--text-primary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .saved-station-meta {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
       font-size: 12px;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    .saved-station-actions {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .mini-icon-btn {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-color);
-      color: var(--text-secondary);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-
-    .mini-icon-btn.danger {
-      color: var(--status-red);
-    }
-
-    /* API Test Status Box */
-    .api-feedback {
-      padding: 10px 12px;
-      border-radius: 10px;
-      font-size: 12.5px;
-      font-weight: 600;
-      display: none;
-      line-height: 1.4;
-    }
-
-    .api-feedback.success {
-      display: block;
-      background-color: rgba(52, 211, 153, 0.14);
-      border: 1px solid rgba(52, 211, 153, 0.4);
-      color: var(--status-green);
-    }
-
-    .api-feedback.error {
-      display: block;
-      background-color: rgba(251, 113, 133, 0.14);
-      border: 1px solid rgba(251, 113, 133, 0.4);
-      color: var(--status-red);
-    }
-
-    .api-feedback.loading {
-      display: block;
-      background-color: rgba(56, 189, 248, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      color: var(--accent-blue);
-    }
-
-    .diag-box {
-      margin-top: 8px;
-      padding-top: 8px;
-      border-top: 1px solid rgba(255, 255, 255, 0.12);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 11px;
-      color: var(--text-secondary);
-      word-break: break-all;
       white-space: pre-wrap;
+      word-break: break-all;
     }
+
+    .conn-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      margin-bottom: 8px;
+    }
+
+    .hidden { display: none; }
   </style>
 </head>
 <body>
-
-  <div class="app-container">
-    <!-- HEADER -->
-    <header class="app-header">
-      <div class="header-left">
-        <div class="title-row">
-          <h1 id="headerTitle" class="app-title">Frankfurt Abfahrten</h1>
-          <span id="modeBadge" class="mode-badge demo">
-            <span class="dot-pulse"></span>
-            <span id="modeBadgeText">Demo-Modus</span>
-          </span>
-        </div>
-        <div id="headerSubtitle" class="app-subtitle tabular-nums">
-          Wird geladen …
-        </div>
+  <div class="app">
+    <div class="top">
+      <h1 id="appTitle">Frankfurt Abfahrten</h1>
+      <div class="actions">
+        <button class="icon-btn" id="refreshBtn" title="Aktualisieren">↻</button>
+        <button class="icon-btn" id="settingsBtn" title="Einstellungen">⚙</button>
       </div>
-
-      <div class="header-actions">
-        <button id="refreshBtn" class="icon-btn" type="button" aria-label="Aktualisieren" title="Jetzt aktualisieren">
-          <svg id="refreshIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-            <path d="M3 3v5h5" />
-            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-            <path d="M16 16h5v5" />
-          </svg>
-        </button>
-
-        <button id="settingsBtn" class="icon-btn" type="button" aria-label="Einstellungen" title="Einstellungen öffnen">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-          </svg>
-        </button>
-      </div>
-    </header>
-
-    <!-- KOMPAKTER HINWEIS-BANNER (DEMO-MODUS ODER API-FEHLER) -->
-    <div id="infoBanner" class="info-banner">
-      <div class="banner-content">
-        <span class="banner-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="16" x2="12" y2="12" />
-            <line x1="12" y1="8" x2="12.01" y2="8" />
-          </svg>
-        </span>
-        <div class="banner-text-wrap">
-          <div id="bannerTitle" class="banner-title">Demo-Modus aktiv</div>
-          <div id="bannerDesc" class="banner-desc">
-            Es werden Live-Beispieldaten angezeigt. Hinterlege deinen RMV OpenData API-Key in den Einstellungen für echte Abfahrten.
-          </div>
-          <button id="bannerOpenApiBtn" class="banner-link-btn" type="button">RMV API-Key jetzt eintragen →</button>
-        </div>
-      </div>
-      <button id="bannerCloseBtn" class="banner-close-btn" type="button" aria-label="Hinweis schließen">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="18" y1="6" x2="6" y2="18" />
-          <line x1="6" y1="6" x2="18" y2="18" />
-        </svg>
-      </button>
     </div>
 
-    <!-- ABFAHRTSTAFELN CONTAINER -->
-    <main id="stationsContainer" class="stations-list">
-      <!-- Wird dynamisch per JavaScript gerendert -->
-    </main>
-
-    <!-- FOOTER -->
-    <footer class="app-footer">
-      <div>Fahrplandaten: RMV OpenData (HAFAS REST API)</div>
-      <div id="footerAutoInfo">Live-Countdown aktiv · Alle Stationen konfigurierbar</div>
-    </footer>
+    <div id="statusBadge" class="badge demo">● Demo-Modus</div>
+    <div id="metaLine" class="meta">Wird initialisiert …</div>
+    <div id="bannerArea"></div>
+    <div id="cardsArea"></div>
   </div>
 
-  <!-- =====================================================================
-       EINSTELLUNGS-MODAL (VERBINDUNGEN & RMV API-KEY)
-       ===================================================================== -->
-  <div id="settingsModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="modal-sheet">
-      <div class="modal-top">
-        <div class="modal-header-bar">
-          <h2 id="modalTitle" class="modal-title">Einstellungen</h2>
-          <button id="closeSettingsBtn" class="btn-done" type="button">Fertig</button>
-        </div>
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Einstellungen</h2>
+        <button class="btn primary" id="closeSettingsBtn">Fertig</button>
+      </div>
 
-        <div class="tab-bar">
-          <button id="tabBtnConnections" class="tab-btn active" type="button" data-tab="connections">
-            Verbindungen
-          </button>
-          <button id="tabBtnApi" class="tab-btn" type="button" data-tab="api">
-            RMV API & System
-          </button>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="connections">Verbindungen</button>
+        <button class="tab-btn" data-tab="api">RMV API & System</button>
+      </div>
+
+      <div id="tab-connections">
+        <div id="connectionsList"></div>
+        <div class="card" style="margin-top:12px;">
+          <h2 style="font-size:16px;">Neue Verbindung hinzufügen</h2>
+          <div class="field">
+            <label for="connTitle">Anzeigetitel</label>
+            <input id="connTitle" placeholder="z. B. U-Bahn – Willy-Brandt-Platz" />
+          </div>
+          <div class="field">
+            <label for="connSubtitle">Untertitel / Linien</label>
+            <input id="connSubtitle" placeholder="z. B. U1, U2, U3, U8" />
+          </div>
+          <div class="field">
+            <label for="connId">RMV Stations-ID (extId)</label>
+            <input id="connId" placeholder="z. B. 3000001" />
+          </div>
+          <button class="btn" id="addConnBtn">Verbindung hinzufügen</button>
         </div>
       </div>
 
-      <div class="modal-body">
-        <!-- TAB 1: VERBINDUNGEN -->
-        <div id="tabConnections" class="tab-pane active">
-          <!-- Liste der aktiven Stationen -->
-          <div class="settings-card">
-            <div class="settings-card-title">
-              <span>Meine Abfahrtstafeln</span>
-              <button id="newConnectionBtn" class="btn btn-primary btn-sm" type="button">+ Neue Station</button>
-            </div>
-            <div id="configuredStationsList" style="display:flex; flex-direction:column; gap:8px;">
-              <!-- Dynamisch gefüllt -->
-            </div>
-          </div>
-
-          <!-- Formular zum Hinzufügen / Bearbeiten -->
-          <div id="connectionFormCard" class="settings-card">
-            <div class="settings-card-title">
-              <span id="formCardHeading">Neue Verbindung hinzufügen</span>
-              <button id="cancelEditBtn" class="btn btn-secondary btn-sm" type="button" style="display:none;">Abbrechen</button>
-            </div>
-
-            <div class="field-group">
-              <label class="field-label" for="connTitleInput">Anzeigetitel *</label>
-              <input id="connTitleInput" class="text-input" type="text" placeholder="z. B. S-Bahn – Hauptwache" />
-            </div>
-
-            <div class="field-group">
-              <label class="field-label" for="stationSearchInput">Haltestelle suchen (RMV Datenbank)</label>
-              <div class="input-with-btn">
-                <input id="stationSearchInput" class="text-input" type="text" placeholder="z. B. Hauptwache, Nied, Bornheim…" autocomplete="off" />
-                <button id="stationSearchBtn" class="btn btn-secondary" type="button">Suchen</button>
-              </div>
-              <div id="stationSearchResults" class="search-results"></div>
-              <span class="field-hint">Funktioniert mit RMV API-Key für alle RMV-Haltestellen (oder offline mit Frankfurter Stationen).</span>
-            </div>
-
-            <div class="row-2col">
-              <div class="field-group">
-                <label class="field-label" for="connStationIdInput">RMV Stations-ID (extId) *</label>
-                <input id="connStationIdInput" class="text-input" type="text" placeholder="z. B. 3000001" />
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="connMaxInput">Max. Abfahrten</label>
-                <select id="connMaxInput" class="select-input">
-                  <option value="4">4 Abfahrten</option>
-                  <option value="5">5 Abfahrten</option>
-                  <option value="6" selected>6 Abfahrten</option>
-                  <option value="8">8 Abfahrten</option>
-                  <option value="10">10 Abfahrten</option>
-                  <option value="12">12 Abfahrten</option>
-                  <option value="15">15 Abfahrten</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="row-2col">
-              <div class="field-group">
-                <label class="field-label" for="connLinesInput">Linien-Filter (optional)</label>
-                <input id="connLinesInput" class="text-input" type="text" placeholder="z. B. S1, S2 oder 59" />
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="connDirInput">Richtungs-Filter (optional)</label>
-                <input id="connDirInput" class="text-input" type="text" placeholder="z. B. Wiesbaden" />
-              </div>
-            </div>
-
-            <label class="checkbox-row">
-              <input id="connShowTrackInput" type="checkbox" />
-              <span class="field-label" style="font-size:14px;">Gleis / Steig anzeigen</span>
-            </label>
-
-            <button id="saveConnectionBtn" class="btn btn-primary" type="button" style="width:100%;">
-              Verbindung speichern
-            </button>
+      <div id="tab-api" class="hidden">
+        <div class="field">
+          <label for="apiKeyInput">RMV API-Key (accessId)</label>
+          <div class="row">
+            <input id="apiKeyInput" type="password" placeholder="accessId einfügen" style="flex:1;" />
+            <button class="btn" id="toggleKeyBtn">Anzeigen</button>
           </div>
         </div>
 
-        <!-- TAB 2: RMV API & SYSTEM -->
-        <div id="tabApi" class="tab-pane">
-          <div class="settings-card">
-            <div class="settings-card-title">RMV OpenData API-Schlüssel</div>
-            <p class="field-hint">
-              Für echte Echtzeitdaten benötigst du einen kostenlosen API-Key (accessId) vom RMV OpenData Portal (opendata.rmv.de). Der Schlüssel wird lokal auf deinem iPhone gespeichert.
-            </p>
-
-            <div class="field-group">
-              <label class="field-label" for="apiKeyInput">RMV API-Key (accessId)</label>
-              <div class="input-with-btn">
-                <input id="apiKeyInput" class="text-input" type="password" placeholder="Hier RMV API-Key einfügen…" autocomplete="off" spellcheck="false" />
-                <button id="toggleKeyVisibilityBtn" class="btn btn-secondary btn-sm" type="button">Anzeigen</button>
-              </div>
-            </div>
-
-            <div class="field-group">
-              <label class="field-label" for="corsProxySelect">CORS-Proxy für iPhone / Offline-Viewer</label>
-              <select id="corsProxySelect" class="select-input">
-                <option value="none">Direkt (Ohne Proxy – Standard)</option>
-                <option value="allorigins">AllOrigins Raw Proxy</option>
-                <option value="thingproxy">ThingProxy (Freeboard)</option>
-                <option value="custom">Eigene Proxy- / Cloudflare-Worker-URL</option>
-              </select>
-              <span class="field-hint">Falls Direktabrufe aus einer lokalen Datei (file://) blockiert werden, wähle AllOrigins oder deinen eigenen Cloudflare Worker.</span>
-            </div>
-
-            <div id="customProxyGroup" class="field-group" style="display:none;">
-              <label class="field-label" for="customProxyUrlInput">Eigene Proxy-Basis-URL</label>
-              <input id="customProxyUrlInput" class="text-input" type="url" placeholder="https://mein-worker.workers.dev/?url=" autocomplete="off" spellcheck="false" />
-              <span class="field-hint">Die kodierte RMV-URL wird direkt an diese Adresse angehängt.</span>
-            </div>
-
-            <div class="row-2col">
-              <button id="testApiBtn" class="btn btn-secondary" type="button">API-Key testen</button>
-              <button id="saveApiBtn" class="btn btn-primary" type="button">Speichern & Laden</button>
-            </div>
-
-            <div id="apiFeedbackBox" class="api-feedback"></div>
-          </div>
-
-          <div class="settings-card">
-            <div class="settings-card-title">Anzeige & Aktualisierung</div>
-
-            <div class="field-group">
-              <label class="field-label" for="appTitleInput">App-Haupttitel</label>
-              <input id="appTitleInput" class="text-input" type="text" placeholder="Frankfurt Abfahrten" />
-            </div>
-
-            <div class="field-group">
-              <label class="field-label" for="refreshIntervalSelect">Automatische API-Aktualisierung</label>
-              <select id="refreshIntervalSelect" class="select-input">
-                <option value="0">Aus (nur manuell & Live-Countdown)</option>
-                <option value="30">Alle 30 Sekunden</option>
-                <option value="60" selected>Alle 60 Sekunden</option>
-                <option value="120">Alle 2 Minuten</option>
-              </select>
-            </div>
-
-            <button id="saveSystemBtn" class="btn btn-primary" type="button">Anzeige-Einstellungen speichern</button>
-          </div>
-
-          <div class="settings-card">
-            <div class="settings-card-title">Backup (JSON Export / Import)</div>
-            <p class="field-hint">Hier kannst du deine kompletten Stationen und Einstellungen sichern oder auf ein anderes Gerät übertragen.</p>
-            <textarea id="backupJsonArea" class="textarea-input" placeholder="JSON-Konfiguration hier…"></textarea>
-            <div class="row-2col">
-              <button id="exportJsonBtn" class="btn btn-secondary btn-sm" type="button">Konfiguration anzeigen</button>
-              <button id="importJsonBtn" class="btn btn-secondary btn-sm" type="button">JSON importieren</button>
-            </div>
-            <button id="resetDefaultsBtn" class="btn btn-danger btn-sm" type="button" style="margin-top:4px;">
-              Auf Standard-Stationen zurücksetzen
-            </button>
-          </div>
+        <div class="field">
+          <label for="proxyModeSelect">Proxy-Modus</label>
+          <select id="proxyModeSelect">
+            <option value="custom">Eigener Proxy (Cloudflare Worker – empfohlen)</option>
+            <option value="direct">Direkt (ohne Proxy)</option>
+            <option value="allorigins">AllOrigins Raw Proxy (Fallback)</option>
+          </select>
         </div>
+
+        <div class="field" id="customProxyField">
+          <label for="customProxyInput">Eigene Worker-URL (ohne ?url=)</label>
+          <input id="customProxyInput" placeholder="https://rmv-proxy.dein-name.workers.dev" />
+        </div>
+
+        <div class="row">
+          <button class="btn" id="testApiBtn">API-Key testen</button>
+          <button class="btn primary" id="saveApiBtn">Speichern & Laden</button>
+        </div>
+
+        <div id="diagBox" class="diag hidden"></div>
       </div>
     </div>
   </div>
 
   <script>
-    /* =====================================================================
-       ANWENDUNGS-LOGIK, DATENHALTUNG & RMV HAFAS REST API CLIENT
-       ===================================================================== */
-    (function () {
-      'use strict';
+    const STORAGE_KEY = "rmv_monitor_config_v2";
 
-      const STORAGE_KEY = 'rmv_iphone_monitor_v2';
-      const RMV_BASE_URL = 'https://www.rmv.de/hapi';
+    const DEFAULT_CONNECTIONS = [
+      { id: "3000001", title: "U-Bahn – Willy-Brandt-Platz", subtitle: "U1, U2, U3, U8" },
+      { id: "3000002", title: "S-Bahn – Hauptwache", subtitle: "S1, S2, S3, S4, S5, S6" },
+      { id: "3000049", title: "Nied Bahnhof / Lotzstraße", subtitle: "S1, S2, Bus" }
+    ];
 
-      // Globaler Fehler-Schutz gegen leere Bildschirme in iOS WebViews
-      window.onerror = function (msg, url, line) {
-        const sub = document.getElementById('headerSubtitle');
-        const cont = document.getElementById('stationsContainer');
-        if (sub) sub.textContent = 'Fehler aufgetreten';
-        if (cont) {
-          cont.innerHTML = `<div class="station-card"><div class="empty-board-msg" style="color:#FB7185;">Anwendungsfehler: ${String(msg)} (Zeile ${line || '?'})</div></div>`;
-        }
-        return false;
+    const memoryStorage = new Map();
+    const safeStorage = {
+      get(key) {
+        try { return localStorage.getItem(key); } catch (_) { return memoryStorage.get(key) || null; }
+      },
+      set(key, value) {
+        try { localStorage.setItem(key, value); } catch (_) { memoryStorage.set(key, value); }
+      }
+    };
+
+    function loadConfig() {
+      const base = {
+        title: "Frankfurt Abfahrten",
+        apiKey: "",
+        proxyMode: "custom",
+        customProxy: "",
+        connections: DEFAULT_CONNECTIONS
       };
+      try {
+        const raw = safeStorage.get(STORAGE_KEY);
+        if (!raw) return base;
+        const parsed = JSON.parse(raw);
+        return {
+          ...base,
+          ...parsed,
+          connections: Array.isArray(parsed.connections) && parsed.connections.length
+            ? parsed.connections
+            : DEFAULT_CONNECTIONS
+        };
+      } catch (_) {
+        return base;
+      }
+    }
 
-      // Bekannte Frankfurter Stationen für Offline-Suche & Schnellauswahl
-      const FRANKFURT_STATIONS = [
-        { id: '3000001', name: 'Frankfurt (Main) Hauptwache' },
-        { id: '3000010', name: 'Frankfurt (Main) Hauptbahnhof' },
-        { id: '3000012', name: 'Frankfurt (Main) Willy-Brandt-Platz' },
-        { id: '3000512', name: 'Frankfurt (Main) Konstablerwache' },
-        { id: '3001616', name: 'Frankfurt (Main) Nied Bahnhof/Lotzstraße' },
-        { id: '3001618', name: 'Frankfurt (Main) Neumarkt' },
-        { id: '3001617', name: 'Frankfurt (Main) Nied Kirche' },
-        { id: '3000901', name: 'Frankfurt (Main) Südbahnhof' },
-        { id: '3000401', name: 'Frankfurt (Main) Römer/Paulskirche' },
-        { id: '3000301', name: 'Frankfurt (Main) Bockenheimer Warte' },
-        { id: '3000201', name: 'Frankfurt (Main) Bornheim Mitte' },
-        { id: '3001501', name: 'Frankfurt (Main) Höchst Bahnhof' },
-        { id: '3001901', name: 'Frankfurt (Main) Flughafen Regionalbahnhof' }
+    let config = loadConfig();
+
+    function saveConfig() {
+      safeStorage.set(STORAGE_KEY, JSON.stringify(config));
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function buildTargetUrl(extId, maxJourneys = 6) {
+      const params = new URLSearchParams({
+        accessId: config.apiKey.trim(),
+        id: String(extId).trim(),
+        maxJourneys: String(maxJourneys),
+        format: "json"
+      });
+      return `https://www.rmv.de/hapi/departureBoard?${params.toString()}`;
+    }
+
+    function buildRequestUrl(targetUrl) {
+      const mode = config.proxyMode;
+      if (mode === "direct") return targetUrl;
+      if (mode === "allorigins") {
+        return `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`;
+      }
+      const base = (config.customProxy || "").trim().replace(/\/+$/, "");
+      if (!base) return targetUrl;
+      return `${base}/?url=${encodeURIComponent(targetUrl)}`;
+    }
+
+    async function fetchWithTimeout(url, timeoutMs = 7000) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, {
+          method: "GET",
+          signal: ctrl.signal,
+          referrerPolicy: "no-referrer"
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function getDemoRows(conn) {
+      const now = Date.now();
+      const samples = [
+        { min: 2, line: "U1", dir: "Ginnheim Mitte", delay: 0 },
+        { min: 5, line: "S1", dir: "Wiesbaden Hbf", delay: 1 },
+        { min: 9, line: "U2", dir: "Bad Homburg Gonzenheim", delay: 0 },
+        { min: 14, line: "S2", dir: "Dietzenbach", delay: 2 }
       ];
-
-      // Standard-Konfiguration mit 4 Frankfurter Stationen
-      const DEFAULT_CONFIG = {
-        appTitle: 'Frankfurt Abfahrten',
-        apiKey: '',
-        corsProxy: 'none',
-        customProxyUrl: '',
-        refreshIntervalSec: 60,
-        bannerDismissed: false,
-        stations: [
-          {
-            id: 'conn_1',
-            title: 'U-Bahn – Willy-Brandt-Platz',
-            stationId: '3000012',
-            stationName: 'Frankfurt (Main) Willy-Brandt-Platz',
-            linesFilter: 'U1, U2, U3, U8',
-            directionFilter: '',
-            maxDepartures: 6,
-            showTrack: false
-          },
-          {
-            id: 'conn_2',
-            title: 'S-Bahn – Hauptwache',
-            stationId: '3000001',
-            stationName: 'Frankfurt (Main) Hauptwache',
-            linesFilter: 'S1, S2',
-            directionFilter: '',
-            maxDepartures: 5,
-            showTrack: true
-          },
-          {
-            id: 'conn_3',
-            title: 'Busabfahrten Nied Bahnhof/Lotzstraße',
-            stationId: '3001616',
-            stationName: 'Frankfurt (Main) Nied Bahnhof/Lotzstraße',
-            linesFilter: '59',
-            directionFilter: '',
-            maxDepartures: 4,
-            showTrack: false
-          },
-          {
-            id: 'conn_4',
-            title: 'Busabfahrten Neumarkt',
-            stationId: '3001618',
-            stationName: 'Frankfurt (Main) Neumarkt',
-            linesFilter: '59',
-            directionFilter: '',
-            maxDepartures: 4,
-            showTrack: false
-          }
-        ]
-      };
-
-      // Absolut sicherer Speicher-Wrapper für Sandbox / file:// auf iOS
-      const memoryStorage = {};
-      const safeStorage = {
-        getItem: function (key) {
-          try {
-            return window.localStorage.getItem(key);
-          } catch (e) {
-            return Object.prototype.hasOwnProperty.call(memoryStorage, key) ? memoryStorage[key] : null;
-          }
-        },
-        setItem: function (key, value) {
-          memoryStorage[key] = String(value);
-          try {
-            window.localStorage.setItem(key, String(value));
-          } catch (e) {
-            // In-Memory-Backup bleibt aktiv
-          }
-        },
-        removeItem: function (key) {
-          delete memoryStorage[key];
-          try {
-            window.localStorage.removeItem(key);
-          } catch (e) {}
-        }
-      };
-
-      function loadConfig() {
-        try {
-          const raw = safeStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === 'object') {
-              const validStations = Array.isArray(parsed.stations)
-                ? parsed.stations.filter(function (s) { return s && typeof s === 'object' && s.stationId && s.title; })
-                : [];
-              return Object.assign({}, DEFAULT_CONFIG, parsed, {
-                stations: validStations.length > 0 ? validStations : JSON.parse(JSON.stringify(DEFAULT_CONFIG.stations))
-              });
-            }
-          }
-        } catch (e) {
-          // Fallback auf Standard-Konfiguration bei korruptem JSON
-        }
-        return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
-      }
-
-      function saveConfig(cfg) {
-        try {
-          safeStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
-        } catch (e) {}
-      }
-
-      let config = loadConfig();
-      let liveDeparturesMap = {}; // station.id -> Array von Abfahrts-Objekten
-      let lastFetchDate = new Date();
-      let lastApiError = null;
-      let editingStationIndex = -1;
-      let autoRefreshTimer = null;
-      let tickerTimer = null;
-
-      /* ===================================================================
-         HILFSFUNKTIONEN FÜR ZEIT, FARBEN, ESCAPING & DEMO-DATEN
-         =================================================================== */
-      function escapeHtml(str) {
-        return String(str === null || str === undefined ? '' : str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      }
-
-      function pad2(num) {
-        return num < 10 ? '0' + num : String(num);
-      }
-
-      function formatClock(dateObj) {
-        if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) return '--:--';
-        return pad2(dateObj.getHours()) + ':' + pad2(dateObj.getMinutes());
-      }
-
-      function formatFullTimestamp(dateObj) {
-        if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) return 'Stand: Jetzt';
-        const d = pad2(dateObj.getDate()) + '.' + pad2(dateObj.getMonth() + 1) + '.' + dateObj.getFullYear();
-        const t = pad2(dateObj.getHours()) + ':' + pad2(dateObj.getMinutes()) + ':' + pad2(dateObj.getSeconds());
-        return 'Stand: ' + d + ' ' + t + ' Uhr';
-      }
-
-      function getLineBadgeClass(line, category) {
-        const l = String(line || '').trim().toUpperCase();
-        const c = String(category || '').trim().toUpperCase();
-        if (l.startsWith('S') || c === 'S') return 'line-sbahn';
-        if (l.startsWith('U') || c === 'U') return 'line-ubahn';
-        if (l === '59') return 'line-bus-green';
-        if (/^(11|12|14|15|16|17|18|19|20|21)$/.test(l) || c === 'STR' || c === 'TRAM') return 'line-tram';
-        if (/^(RE|RB|IC|ICE|EC|VIA|HLB)/.test(l)) return 'line-regio';
-        return 'line-bus';
-      }
-
-      function generateDemoDepartures(station) {
-        const now = Date.now();
-        const minMs = 60000;
-        const stId = String(station.stationId || '');
-        const titleLower = String(station.title || '').toLowerCase();
-
-        function makeEntry(line, cat, dir, offsetMin, delayMin, track, cancelled) {
-          const planned = new Date(now + offsetMin * minMs);
-          const actual = new Date(now + (offsetMin + (delayMin || 0)) * minMs);
-          return {
-            line: line,
-            category: cat,
-            direction: dir,
-            plannedTime: planned,
-            actualTime: actual,
-            delayMinutes: delayMin,
-            track: track || '',
-            cancelled: Boolean(cancelled)
-          };
-        }
-
-        // Realistische Frankfurter Demo-Daten je nach gewählter Haltestelle
-        if (stId === '3000012' || titleLower.includes('willy-brandt')) {
-          return [
-            makeEntry('U2', 'U', 'Ober-Eschbach (U)', 4, null, '1', false),
-            makeEntry('U8', 'U', 'Riedberg', 6, 0, '1', false),
-            makeEntry('U1', 'U', 'Ginnheim Mitte', 9, 0, '1', false),
-            makeEntry('U3', 'U', 'Oberursel Hohemark', 11, 1, '1', false),
-            makeEntry('U1', 'U', 'Ginnheim Mitte', 19, 0, '1', false),
-            makeEntry('U8', 'U', 'Riedberg', 21, null, '1', false)
-          ];
-        }
-
-        if (stId === '3001618' || titleLower.includes('neumarkt')) {
-          return [
-            makeEntry('59', 'Bus', 'Cheruskerweg', -1, 5, '', false),
-            makeEntry('59', 'Bus', 'Cheruskerweg', 14, 0, '', false),
-            makeEntry('59', 'Bus', 'Cheruskerweg', 29, 0, '', false),
-            makeEntry('59', 'Bus', 'Cheruskerweg', 44, null, '', false),
-            makeEntry('59', 'Bus', 'Unterliederbach West', 8, 1, '', false)
-          ];
-        }
-
-        if (stId === '3001616' || titleLower.includes('nied')) {
-          return [
-            makeEntry('S2', 'S', 'Dietzenbach Bahnhof', 1, 2, '1', false),
-            makeEntry('S1', 'S', 'Rödermark-Ober Roden', 8, 0, '1', false),
-            makeEntry('S1', 'S', 'Offenbach (Main) Ost', 23, 0, '1', true),
-            makeEntry('S2', 'S', 'Dietzenbach Bahnhof', 31, 1, '1', false),
-            makeEntry('59', 'Bus', 'Bingelsweg', 5, 1, '', false),
-            makeEntry('59', 'Bus', 'Bingelsweg', 20, 0, '', false),
-            makeEntry('59', 'Bus', 'Bingelsweg', 35, 0, '', false)
-          ];
-        }
-
-        // Standard-Mix (Hauptwache / Innenstadt)
-        return [
-          makeEntry('S1', 'S', 'Wiesbaden Hbf', 4, 1, '2', false),
-          makeEntry('S2', 'S', 'Niedernhausen (Taunus)', 14, 1, '2', false),
-          makeEntry('S8', 'S', 'Flughafen / Wiesbaden Hbf', 18, 0, '2', false),
-          makeEntry('U6', 'U', 'Hausen', 6, 0, '3', false),
-          makeEntry('U7', 'U', 'Praunheim Heerstraße', 11, 2, '3', false),
-          makeEntry('S1', 'S', 'Wiesbaden Hbf', 34, 0, '2', false)
-        ];
-      }
-
-      function buildRequestUrl(targetUrl, proxyMode, customUrl) {
-        const mode = proxyMode !== undefined ? proxyMode : config.corsProxy;
-        const custom = customUrl !== undefined ? customUrl : config.customProxyUrl;
-
-        if (mode === 'allorigins') {
-          return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(targetUrl);
-        }
-        if (mode === 'thingproxy') {
-          return 'https://thingproxy.freeboard.io/fetch/' + targetUrl;
-        }
-        if (mode === 'custom' && custom && custom.trim().length > 0) {
-          return custom.trim() + encodeURIComponent(targetUrl);
-        }
-        return targetUrl;
-      }
-
-      function maskApiKeyInUrl(urlStr) {
-        return String(urlStr || '').replace(/(accessId=)([^&]+)/i, function (_, prefix, key) {
-          if (key.length <= 8) return prefix + '****';
-          return prefix + key.slice(0, 4) + '…' + key.slice(-4);
-        });
-      }
-
-      function cleanFetchGet(url, timeoutMs) {
-        const ms = timeoutMs || 7000;
-        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timerId = controller ? setTimeout(function () { controller.abort(); }, ms) : null;
-
-        const options = {
-          method: 'GET',
-          mode: 'cors',
-          credentials: 'omit',
-          referrerPolicy: 'no-referrer'
+      return samples.map((s, idx) => {
+        const d = new Date(now + (s.min + idx) * 60000);
+        return {
+          min: s.min + idx,
+          time: d.toTimeString().slice(0, 5),
+          line: idx === 0 && conn.subtitle ? conn.subtitle.split(",")[0].trim() : s.line,
+          direction: s.dir,
+          delay: s.delay
         };
-        if (controller) {
-          options.signal = controller.signal;
-        }
+      });
+    }
 
-        return fetch(url, options).finally(function () {
-          if (timerId) clearTimeout(timerId);
-        });
-      }
-
-      /* ===================================================================
-         ECHTE RMV HAFAS API ABFRAGE (DEPARTURE BOARD)
-         =================================================================== */
-      function parseHafasDateTime(dateStr, timeStr) {
-        if (!dateStr || !timeStr) return null;
-        const dParts = dateStr.split('-').map(Number);
-        const tParts = timeStr.split(':').map(Number);
-        if (dParts.length < 3 || tParts.length < 2) return null;
-        return new Date(dParts[0], dParts[1] - 1, dParts[2], tParts[0], tParts[1], tParts[2] || 0);
-      }
-
-      async function fetchRmvStationDepartures(station) {
-        const cleanKey = config.apiKey.trim();
-        const cleanStationId = station.stationId.trim();
-        const rawUrl = `${RMV_BASE_URL}/departureBoard?accessId=${encodeURIComponent(cleanKey)}&id=${encodeURIComponent(cleanStationId)}&duration=120&maxJourneys=40&format=json`;
-        const finalUrl = buildRequestUrl(rawUrl);
-
-        const response = await cleanFetchGet(finalUrl);
-        if (!response.ok) {
-          let errSnippet = '';
-          try {
-            errSnippet = (await response.text()).slice(0, 120).replace(/\s+/g, ' ').trim();
-          } catch (e) {}
-          throw new Error(`HTTP ${response.status} von RMV API${errSnippet ? ' (' + errSnippet + ')' : ''}`);
-        }
-
-        const data = await response.json();
-        if (data.errorCode || data.errorText) {
-          throw new Error(data.errorText || `RMV API Fehler (${data.errorCode})`);
-        }
-
-        const rawList = Array.isArray(data.Departure) ? data.Departure : [];
-        return rawList.map(function (item) {
-          const prod = Array.isArray(item.Product) ? item.Product[0] : (item.Product || {});
-          const lineName = prod.line || prod.displayNumber || item.name || '?';
-          const catCode = prod.catOut || prod.catCode || '';
-
-          const plannedTime = parseHafasDateTime(item.date, item.time);
-          const rtTime = (item.rtDate && item.rtTime) ? parseHafasDateTime(item.rtDate, item.rtTime) : null;
-          const actualTime = rtTime || plannedTime;
-
-          let delayMinutes = null;
-          if (plannedTime && rtTime) {
-            delayMinutes = Math.round((rtTime.getTime() - plannedTime.getTime()) / 60000);
-          }
-
-          return {
-            line: String(lineName).replace(/^(Bus|STR|Tram|U-Bahn|S-Bahn)\s+/i, '').trim(),
-            category: catCode,
-            direction: item.direction || 'Unbekanntes Ziel',
-            plannedTime: plannedTime,
-            actualTime: actualTime,
-            delayMinutes: delayMinutes,
-            track: item.rtTrack || item.track || '',
-            cancelled: Boolean(item.cancelled || item.rtCancelled)
-          };
-        });
-      }
-
-      /* ===================================================================
-         DATEN AKTUALISIEREN & FILTER ANWENDEN
-         =================================================================== */
-      async function refreshAllData(isManual) {
-        const refreshIcon = document.getElementById('refreshIcon');
-        const hasApiKey = Boolean(config.apiKey && config.apiKey.trim().length > 0);
-        lastApiError = null;
-
-        // Im Demo-Modus sofort synchron rendern (ohne Wartezeit)
-        if (!hasApiKey) {
-          config.stations.forEach(function (st) {
-            liveDeparturesMap[st.id] = generateDemoDepartures(st);
-          });
-          lastFetchDate = new Date();
-          renderApp();
-          return;
-        }
-
-        if (refreshIcon) refreshIcon.classList.add('spinning');
-
-        // Echte RMV-Abfragen für alle Stationen parallel mit 7s-Timeout
-        try {
-          const promises = config.stations.map(async function (st) {
-            const deps = await fetchRmvStationDepartures(st);
-            return { id: st.id, deps: deps };
-          });
-          const results = await Promise.all(promises);
-          results.forEach(function (res) {
-            liveDeparturesMap[res.id] = res.deps;
-          });
-        } catch (err) {
-          lastApiError = err.name === 'AbortError'
-            ? 'Zeitüberschreitung (7 Sek.) – Netzwerk oder Proxy antwortet nicht'
-            : (err.message || 'Unbekannter Verbindungsfehler');
-          // Fallback auf Demo-Daten, damit der Bildschirm nicht leer bleibt
-          config.stations.forEach(function (st) {
-            if (!liveDeparturesMap[st.id]) {
-              liveDeparturesMap[st.id] = generateDemoDepartures(st);
-            }
-          });
-        }
-
-        lastFetchDate = new Date();
-        if (refreshIcon) {
-          setTimeout(function () {
-            refreshIcon.classList.remove('spinning');
-          }, 350);
-        }
-        renderApp();
-      }
-
-      function applyFilters(departures, station) {
-        let list = Array.isArray(departures) ? departures.slice() : [];
-
-        // 1. Linien-Filter (kommagetrennt)
-        if (station.linesFilter && station.linesFilter.trim() !== '') {
-          const allowed = station.linesFilter
-            .split(',')
-            .map(function (s) { return s.trim().toUpperCase(); })
-            .filter(Boolean);
-          if (allowed.length > 0) {
-            list = list.filter(function (d) {
-              return allowed.includes(String(d.line || '').trim().toUpperCase());
-            });
+    function parseDepartures(json) {
+      const list = Array.isArray(json?.Departure) ? json.Departure : [];
+      return list.map(item => {
+        const rawTime = String(item.time || "");
+        const time = rawTime.slice(0, 5) || "--:--";
+        const rtTime = String(item.rtTime || "");
+        let delay = 0;
+        if (rawTime && rtTime) {
+          const [h1, m1] = rawTime.split(":").map(Number);
+          const [h2, m2] = rtTime.split(":").map(Number);
+          if ([h1, m1, h2, m2].every(Number.isFinite)) {
+            delay = (h2 * 60 + m2) - (h1 * 60 + m1);
           }
         }
-
-        // 2. Richtungs-Filter (Teilstring im Ziel)
-        if (station.directionFilter && station.directionFilter.trim() !== '') {
-          const dirQuery = station.directionFilter.trim().toLowerCase();
-          list = list.filter(function (d) {
-            return String(d.direction || '').toLowerCase().includes(dirQuery);
-          });
-        }
-
-        // 3. Vergangene Fahrten (> 90 Sek. vorbei) ausblenden
-        const cutoffMs = Date.now() - 90000;
-        list = list.filter(function (d) {
-          if (!d.actualTime) return true;
-          return d.actualTime.getTime() >= cutoffMs;
-        });
-
-        // 4. Nach tatsächlicher Abfahrt sortieren
-        list.sort(function (a, b) {
-          const tA = a.actualTime ? a.actualTime.getTime() : 0;
-          const tB = b.actualTime ? b.actualTime.getTime() : 0;
-          return tA - tB;
-        });
-
-        // 5. Maximale Zeilenanzahl
-        const maxCount = parseInt(station.maxDepartures, 10) || 6;
-        return list.slice(0, maxCount);
-      }
-
-      /* ===================================================================
-         UI RENDERING (HAUPTANSICHT)
-         =================================================================== */
-      function renderApp() {
-        try {
-          const hasApiKey = Boolean(config.apiKey && config.apiKey.trim().length > 0);
-          const isLive = hasApiKey && !lastApiError;
-
-          // Header Titel & Zeitstempel
-          document.getElementById('headerTitle').textContent = config.appTitle || 'Frankfurt Abfahrten';
-          document.getElementById('headerSubtitle').textContent = formatFullTimestamp(lastFetchDate);
-
-          // Mode Badge
-          const modeBadge = document.getElementById('modeBadge');
-          const modeBadgeText = document.getElementById('modeBadgeText');
-          if (isLive) {
-            modeBadge.className = 'mode-badge live';
-            modeBadgeText.textContent = 'Live RMV';
-          } else {
-            modeBadge.className = 'mode-badge demo';
-            modeBadgeText.textContent = lastApiError ? 'API-Fehler' : 'Demo-Modus';
-          }
-
-          // Hinweis-Banner steuern
-          const infoBanner = document.getElementById('infoBanner');
-          const bannerTitle = document.getElementById('bannerTitle');
-          const bannerDesc = document.getElementById('bannerDesc');
-
-          if (lastApiError) {
-            infoBanner.className = 'info-banner error';
-            bannerTitle.textContent = 'RMV API Abruf fehlgeschlagen';
-            bannerDesc.textContent = lastApiError + ' – Tipp: Prüfe in den Einstellungen den CORS-Proxy oder deinen API-Key.';
-          } else if (!hasApiKey && !config.bannerDismissed) {
-            infoBanner.className = 'info-banner';
-            bannerTitle.textContent = 'Demo-Modus aktiv';
-            bannerDesc.textContent = 'Es werden realistische Live-Beispieldaten angezeigt. Hinterlege deinen RMV OpenData API-Key für echte Abfahrten.';
-          } else {
-            infoBanner.className = 'info-banner hidden';
-          }
-
-          // Stationen rendern
-          const container = document.getElementById('stationsContainer');
-          if (!config.stations || config.stations.length === 0) {
-            container.innerHTML = `
-              <div class="station-card">
-                <div class="empty-board-msg">
-                  Noch keine Stationen konfiguriert.<br/>
-                  Tippe oben rechts auf das Zahnrad-Symbol, um eine Haltestelle hinzuzufügen.
-                </div>
-              </div>
-            `;
-            return;
-          }
-
-          const nowMs = Date.now();
-          let html = '';
-
-          config.stations.forEach(function (station) {
-            const allDeps = liveDeparturesMap[station.id] || [];
-            const filteredDeps = applyFilters(allDeps, station);
-            const cancelledCount = filteredDeps.filter(function (d) { return d.cancelled; }).length;
-
-            const subParts = [];
-            if (station.linesFilter && station.linesFilter.trim()) {
-              subParts.push('Linie ' + station.linesFilter.trim());
-            }
-            if (cancelledCount > 0) {
-              subParts.push(`${filteredDeps.length} Abfahrten · ${cancelledCount} Ausfälle`);
-            } else {
-              subParts.push(isLive ? 'Echtzeitdaten RMV' : 'Vorschau-Fahrplan');
-            }
-
-            const showTrack = Boolean(station.showTrack);
-            const gridClass = showTrack ? 'board-grid with-track' : 'board-grid';
-
-            html += `
-              <section class="station-section">
-                <div class="station-heading-row">
-                  <div>
-                    <h2 class="station-title">${escapeHtml(station.title)}</h2>
-                    <div class="station-subtitle">${escapeHtml(subParts.join(' · '))}</div>
-                  </div>
-                </div>
-
-                <div class="station-card">
-                  <div class="${gridClass} board-header">
-                    <div>Abfahrt</div>
-                    <div>Linie</div>
-                    <div>Ziel</div>
-                    ${showTrack ? '<div class="col-center">Gleis</div>' : ''}
-                    <div class="col-right">Verspätung</div>
-                  </div>
-            `;
-
-            if (filteredDeps.length === 0) {
-              html += `<div class="empty-board-msg">Keine passenden Abfahrten in den nächsten 2 Stunden gefunden.</div>`;
-            } else {
-              filteredDeps.forEach(function (dep) {
-                const targetMs = dep.actualTime ? dep.actualTime.getTime() : nowMs;
-                const diffMin = Math.round((targetMs - nowMs) / 60000);
-
-                let countdownText = '';
-                let countdownClass = 'dep-countdown tabular-nums';
-                if (diffMin <= 0) {
-                  countdownText = 'Abgefahren';
-                  countdownClass += ' departed';
-                } else if (diffMin <= 2) {
-                  countdownText = diffMin + ' min';
-                  countdownClass += ' imminent';
-                } else {
-                  countdownText = diffMin + ' min';
-                }
-
-                const actualClock = formatClock(dep.actualTime);
-                const plannedClock = formatClock(dep.plannedTime);
-                const showPlanDiff = !dep.cancelled && dep.delayMinutes && dep.delayMinutes > 0 && actualClock !== plannedClock;
-
-                let statusHtml = '<span class="status-none">—</span>';
-                if (dep.cancelled) {
-                  statusHtml = '<span class="status-cancel">Ausfall</span>';
-                } else if (dep.delayMinutes !== null && dep.delayMinutes !== undefined) {
-                  if (dep.delayMinutes <= 0) {
-                    statusHtml = '<span class="status-ontime">Pünktlich</span>';
-                  } else if (dep.delayMinutes <= 3) {
-                    statusHtml = `<span class="status-minor tabular-nums">+${dep.delayMinutes} Min.</span>`;
-                  } else {
-                    statusHtml = `<span class="status-delay tabular-nums">+${dep.delayMinutes} Min.</span>`;
-                  }
-                }
-
-                const badgeClass = getLineBadgeClass(dep.line, dep.category);
-                const rowClass = dep.cancelled ? `${gridClass} departure-row cancelled` : `${gridClass} departure-row`;
-
-                html += `
-                  <div class="${rowClass}">
-                    <div class="dep-time-col">
-                      <span class="${countdownClass}">${escapeHtml(countdownText)}</span>
-                      <span class="dep-clock tabular-nums">
-                        ${escapeHtml(actualClock)}${showPlanDiff ? `<span class="dep-clock-plan">${escapeHtml(plannedClock)}</span>` : ''}
-                      </span>
-                    </div>
-                    <div>
-                      <span class="line-badge ${badgeClass}">${escapeHtml(dep.line)}</span>
-                    </div>
-                    <div class="dep-dest">${escapeHtml(dep.direction)}</div>
-                    ${showTrack ? `<div class="dep-track">${escapeHtml(dep.track || '—')}</div>` : ''}
-                    <div class="dep-status">${statusHtml}</div>
-                  </div>
-                `;
-              });
-            }
-
-            html += `
-                </div>
-              </section>
-            `;
-          });
-
-          container.innerHTML = html;
-        } catch (renderErr) {
-          const cont = document.getElementById('stationsContainer');
-          if (cont) {
-            cont.innerHTML = `<div class="station-card"><div class="empty-board-msg" style="color:#FB7185;">Darstellungsfehler: ${escapeHtml(renderErr.message)}</div></div>`;
-          }
-        }
-      }
-
-      /* ===================================================================
-         EINSTELLUNGS-MODAL & VERBINDUNGS-VERWALTUNG
-         =================================================================== */
-      function openSettingsModal(initialTab) {
-        const modal = document.getElementById('settingsModal');
-        modal.classList.add('open');
-        switchTab(initialTab || 'connections');
-        renderConfiguredStationsList();
-        populateSystemFields();
-      }
-
-      function closeSettingsModal() {
-        document.getElementById('settingsModal').classList.remove('open');
-        resetConnectionForm();
-      }
-
-      function switchTab(tabName) {
-        document.querySelectorAll('.tab-btn').forEach(function (btn) {
-          btn.classList.toggle('active', btn.getAttribute('data-tab') === tabName);
-        });
-        document.getElementById('tabConnections').classList.toggle('active', tabName === 'connections');
-        document.getElementById('tabApi').classList.toggle('active', tabName === 'api');
-      }
-
-      function renderConfiguredStationsList() {
-        const listEl = document.getElementById('configuredStationsList');
-        if (!config.stations || config.stations.length === 0) {
-          listEl.innerHTML = '<div class="field-hint">Keine Stationen gespeichert. Füge unten eine neue Verbindung hinzu.</div>';
-          return;
-        }
-
-        listEl.innerHTML = config.stations.map(function (st, idx) {
-          const filterInfo = [];
-          if (st.linesFilter) filterInfo.push('Linien: ' + st.linesFilter);
-          if (st.directionFilter) filterInfo.push('Richtung: ' + st.directionFilter);
-          filterInfo.push('ID: ' + st.stationId);
-
-          return `
-            <div class="saved-station-item">
-              <div class="saved-station-info">
-                <div class="saved-station-title">${escapeHtml(st.title)}</div>
-                <div class="saved-station-meta">${escapeHtml(filterInfo.join(' · '))}</div>
-              </div>
-              <div class="saved-station-actions">
-                <button type="button" class="mini-icon-btn" data-action="up" data-idx="${idx}" title="Nach oben" ${idx === 0 ? 'disabled style="opacity:0.35"' : ''}>↑</button>
-                <button type="button" class="mini-icon-btn" data-action="down" data-idx="${idx}" title="Nach unten" ${idx === config.stations.length - 1 ? 'disabled style="opacity:0.35"' : ''}>↓</button>
-                <button type="button" class="mini-icon-btn" data-action="edit" data-idx="${idx}" title="Bearbeiten">✎</button>
-                <button type="button" class="mini-icon-btn danger" data-action="delete" data-idx="${idx}" title="Löschen">✕</button>
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      function resetConnectionForm() {
-        editingStationIndex = -1;
-        document.getElementById('formCardHeading').textContent = 'Neue Verbindung hinzufügen';
-        document.getElementById('cancelEditBtn').style.display = 'none';
-        document.getElementById('connTitleInput').value = '';
-        document.getElementById('connStationIdInput').value = '';
-        document.getElementById('connLinesInput').value = '';
-        document.getElementById('connDirInput').value = '';
-        document.getElementById('connMaxInput').value = '6';
-        document.getElementById('connShowTrackInput').checked = false;
-        document.getElementById('stationSearchInput').value = '';
-        document.getElementById('stationSearchResults').classList.remove('open');
-      }
-
-      function editStationAtIndex(idx) {
-        const st = config.stations[idx];
-        if (!st) return;
-        editingStationIndex = idx;
-        document.getElementById('formCardHeading').textContent = 'Verbindung bearbeiten';
-        document.getElementById('cancelEditBtn').style.display = 'inline-flex';
-        document.getElementById('connTitleInput').value = st.title || '';
-        document.getElementById('connStationIdInput').value = st.stationId || '';
-        document.getElementById('connLinesInput').value = st.linesFilter || '';
-        document.getElementById('connDirInput').value = st.directionFilter || '';
-        document.getElementById('connMaxInput').value = String(st.maxDepartures || 6);
-        document.getElementById('connShowTrackInput').checked = Boolean(st.showTrack);
-        document.getElementById('connectionFormCard').scrollIntoView({ behavior: 'smooth' });
-      }
-
-      function saveConnectionFromForm() {
-        const title = document.getElementById('connTitleInput').value.trim();
-        const stationId = document.getElementById('connStationIdInput').value.trim();
-        const linesFilter = document.getElementById('connLinesInput').value.trim();
-        const directionFilter = document.getElementById('connDirInput').value.trim();
-        const maxDepartures = parseInt(document.getElementById('connMaxInput').value, 10) || 6;
-        const showTrack = document.getElementById('connShowTrackInput').checked;
-
-        if (!title || !stationId) {
-          showApiFeedback('Bitte mindestens einen Anzeigetitel und eine RMV Stations-ID angeben.', 'error');
-          switchTab('connections');
-          document.getElementById('connTitleInput').focus();
-          return;
-        }
-
-        const newObj = {
-          id: editingStationIndex >= 0 ? config.stations[editingStationIndex].id : 'conn_' + Date.now(),
-          title: title,
-          stationId: stationId,
-          stationName: title,
-          linesFilter: linesFilter,
-          directionFilter: directionFilter,
-          maxDepartures: maxDepartures,
-          showTrack: showTrack
+        return {
+          min: Math.max(0, delay),
+          time: rtTime ? rtTime.slice(0, 5) : time,
+          line: item.Product?.line || item.name || "RMV",
+          direction: item.direction || "Unbekannt",
+          delay
         };
+      });
+    }
 
-        if (editingStationIndex >= 0) {
-          config.stations[editingStationIndex] = newObj;
-        } else {
-          config.stations.push(newObj);
-        }
+    function pillClass(line) {
+      const up = String(line).toUpperCase();
+      if (up.startsWith("S")) return "line-pill s";
+      if (up.startsWith("T") || up.startsWith("1")) return "line-pill t";
+      if (up.startsWith("BUS") || up.startsWith("N")) return "line-pill b";
+      return "line-pill";
+    }
 
-        saveConfig(config);
-        resetConnectionForm();
-        renderConfiguredStationsList();
-        refreshAllData(true);
+    function renderCards(items, mode) {
+      const area = document.getElementById("cardsArea");
+      area.innerHTML = items.map(item => {
+        const rowsHtml = item.rows.length
+          ? item.rows.map(r => {
+              const delayHtml = r.delay > 0
+                ? `<span class="late-txt">+${r.delay} Min.</span>`
+                : `<span class="ok-txt">Pünktlich</span>`;
+              return `
+                <tr>
+                  <td><div class="dep-min">${r.min} min</div><div class="dep-time">${escapeHtml(r.time)}</div></td>
+                  <td><span class="${pillClass(r.line)}">${escapeHtml(r.line)}</span></td>
+                  <td>${escapeHtml(r.direction)}</td>
+                  <td>${delayHtml}</td>
+                </tr>
+              `;
+            }).join("")
+          : `<tr><td colspan="4" style="color:var(--muted);">Keine Abfahrten gefunden.</td></tr>`;
+
+        const errHtml = item.error
+          ? `<div class="card-err">Fehler: ${escapeHtml(item.error)}</div>`
+          : "";
+
+        return `
+          <section class="card">
+            <h2>${escapeHtml(item.conn.title)}</h2>
+            <div class="card-sub">${escapeHtml(item.conn.subtitle || "")} · ID ${escapeHtml(item.conn.id)} · ${mode === "live" ? "Live" : "Vorschau"}</div>
+            ${errHtml}
+            <table>
+              <thead>
+                <tr><th>Abfahrt</th><th>Linie</th><th>Ziel</th><th>Status</th></tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </section>
+        `;
+      }).join("");
+    }
+
+    function setBadge(type, text) {
+      const el = document.getElementById("statusBadge");
+      el.className = `badge ${type}`;
+      el.textContent = `● ${text}`;
+    }
+
+    function setBanner(html, isErr = false) {
+      const area = document.getElementById("bannerArea");
+      if (!html) { area.innerHTML = ""; return; }
+      area.innerHTML = `<div class="banner ${isErr ? "err" : ""}">${html}</div>`;
+    }
+
+    async function loadAll() {
+      document.getElementById("appTitle").textContent = config.title || "Frankfurt Abfahrten";
+      const nowStr = new Date().toLocaleString("de-DE");
+      document.getElementById("metaLine").textContent = `Stand: ${nowStr}`;
+
+      const hasKey = Boolean(config.apiKey && config.apiKey.trim());
+      if (!hasKey) {
+        setBadge("demo", "Demo-Modus");
+        setBanner(`
+          <div class="banner-title">Demo-Modus aktiv</div>
+          <div>Es werden Beispieldaten angezeigt. Hinterlege deinen RMV API-Key und deinen Worker-Proxy in den Einstellungen.</div>
+          <a href="#" class="banner-link" id="openApiFromBanner">RMV API-Key jetzt eintragen →</a>
+        `, false);
+        document.getElementById("openApiFromBanner")?.addEventListener("click", e => {
+          e.preventDefault();
+          openSettings("api");
+        });
+        renderCards(config.connections.map(conn => ({ conn, rows: getDemoRows(conn), error: "" })), "demo");
+        return;
       }
 
-      /* ===================================================================
-         RMV STATIONSSUCHE (LOCATION.NAME API + OFFLINE FALLBACK)
-         =================================================================== */
-      async function searchStations() {
-        const query = document.getElementById('stationSearchInput').value.trim();
-        const resultsBox = document.getElementById('stationSearchResults');
-        if (!query) {
-          resultsBox.classList.remove('open');
-          return;
-        }
+      if (config.proxyMode === "custom" && !(config.customProxy || "").trim()) {
+        setBadge("err", "Proxy fehlt");
+        setBanner(`
+          <div class="banner-title">Eigener Proxy nicht gesetzt</div>
+          <div>Bitte trage deine Cloudflare-Worker-URL unter <strong>RMV API & System</strong> ein.</div>
+        `, true);
+        renderCards(config.connections.map(conn => ({ conn, rows: getDemoRows(conn), error: "Worker-URL fehlt" })), "demo");
+        return;
+      }
 
-        let matches = [];
-        const hasKey = Boolean(config.apiKey && config.apiKey.trim().length > 0);
+      const results = [];
+      let errorCount = 0;
 
-        if (hasKey) {
-          try {
-            const cleanKey = config.apiKey.trim();
-            const rawUrl = `${RMV_BASE_URL}/location.name?accessId=${encodeURIComponent(cleanKey)}&input=${encodeURIComponent(query)}&type=S&maxNo=10&format=json`;
-            const res = await cleanFetchGet(buildRequestUrl(rawUrl));
-            const data = await res.json();
-            const stops = data.stopLocationOrCoordLocation || [];
-            stops.forEach(function (entry) {
-              if (entry.StopLocation) {
-                matches.push({
-                  id: entry.StopLocation.extId || entry.StopLocation.id,
-                  name: entry.StopLocation.name
-                });
-              }
-            });
-          } catch (e) {
-            // Bei Fehler auf lokale Liste zurückfallen
+      for (const conn of config.connections) {
+        try {
+          const targetUrl = buildTargetUrl(conn.id, 6);
+          const reqUrl = buildRequestUrl(targetUrl);
+          const resp = await fetchWithTimeout(reqUrl, 7000);
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const data = await resp.json();
+          if (data?.errorCode) {
+            throw new Error(`${data.errorText || "API Fehler"} (${data.errorCode})`);
           }
-        }
-
-        // Ergänze/Fallback aus bekannter Frankfurter Liste
-        if (matches.length === 0) {
-          const qLower = query.toLowerCase();
-          matches = FRANKFURT_STATIONS.filter(function (s) {
-            return s.name.toLowerCase().includes(qLower) || s.id.includes(qLower);
+          results.push({ conn, rows: parseDepartures(data), error: "" });
+        } catch (err) {
+          errorCount++;
+          results.push({
+            conn,
+            rows: getDemoRows(conn),
+            error: err?.name === "AbortError" ? "Timeout (7s)" : (err?.message || String(err))
           });
         }
-
-        if (matches.length === 0) {
-          resultsBox.innerHTML = '<div class="search-item"><span class="search-item-name">Keine Treffer gefunden</span></div>';
-        } else {
-          resultsBox.innerHTML = matches.map(function (m) {
-            return `
-              <div class="search-item" data-pick-id="${escapeHtml(m.id)}" data-pick-name="${escapeHtml(m.name)}">
-                <span class="search-item-name">${escapeHtml(m.name)}</span>
-                <span class="search-item-id">${escapeHtml(m.id)}</span>
-              </div>
-            `;
-          }).join('');
-        }
-        resultsBox.classList.add('open');
       }
 
-      /* ===================================================================
-         API-KEY TESTEN & SYSTEMEINSTELLUNGEN
-         =================================================================== */
-      function toggleCustomProxyField() {
-        const mode = document.getElementById('corsProxySelect').value;
-        document.getElementById('customProxyGroup').style.display = mode === 'custom' ? 'flex' : 'none';
+      if (errorCount === 0) {
+        setBadge("live", "Live");
+        setBanner("");
+      } else {
+        setBadge("err", "API-Fehler");
+        setBanner(`
+          <div class="banner-title">RMV API Abruf teilweise oder ganz fehlgeschlagen</div>
+          <div>Prüfe Proxy-URL, Stations-IDs und API-Key in den Einstellungen.</div>
+        `, true);
       }
+      renderCards(results, errorCount === config.connections.length ? "demo" : "live");
+    }
 
-      function populateSystemFields() {
-        document.getElementById('apiKeyInput').value = config.apiKey || '';
-        document.getElementById('corsProxySelect').value = config.corsProxy || 'none';
-        document.getElementById('customProxyUrlInput').value = config.customProxyUrl || '';
-        toggleCustomProxyField();
-        document.getElementById('appTitleInput').value = config.appTitle || 'Frankfurt Abfahrten';
-        document.getElementById('refreshIntervalSelect').value = String(config.refreshIntervalSec);
-      }
+    function renderConnectionsList() {
+      const list = document.getElementById("connectionsList");
+      list.innerHTML = config.connections.map((c, idx) => `
+        <div class="conn-item">
+          <div>
+            <strong>${escapeHtml(c.title)}</strong><br/>
+            <span style="color:var(--muted);font-size:12px;">${escapeHtml(c.subtitle || "")} · ID ${escapeHtml(c.id)}</span>
+          </div>
+          <button class="btn" data-del="${idx}">Löschen</button>
+        </div>
+      `).join("");
 
-      function showApiFeedback(msg, type, diagText) {
-        const box = document.getElementById('apiFeedbackBox');
-        box.innerHTML = escapeHtml(msg) + (diagText ? `<div class="diag-box">${escapeHtml(diagText)}</div>` : '');
-        box.className = 'api-feedback ' + type;
-      }
-
-      async function testRmvApiKey() {
-        const candidateKey = document.getElementById('apiKeyInput').value.trim();
-        const candidateProxy = document.getElementById('corsProxySelect').value;
-        const candidateCustomUrl = document.getElementById('customProxyUrlInput').value.trim();
-
-        if (!candidateKey) {
-          showApiFeedback('Bitte gib zuerst einen RMV API-Key (accessId) ein.', 'error');
-          return;
-        }
-
-        const rawUrl = `${RMV_BASE_URL}/departureBoard?accessId=${encodeURIComponent(candidateKey)}&id=3000001&maxJourneys=2&format=json`;
-        const finalUrl = buildRequestUrl(rawUrl, candidateProxy, candidateCustomUrl);
-        const maskedUrl = maskApiKeyInUrl(finalUrl);
-
-        showApiFeedback('Verbindung zur RMV API wird getestet (Hauptwache) …', 'loading', `GET ${maskedUrl}`);
-
-        try {
-          const res = await cleanFetchGet(finalUrl);
-          const rawBody = await res.text();
-          const bodyPreview = rawBody.slice(0, 180).replace(/\s+/g, ' ').trim();
-
-          if (!res.ok) {
-            let hint = '';
-            if (res.status === 403 && candidateProxy !== 'none') {
-              hint = ' → Tipp: Stelle oben auf „Direkt (Ohne Proxy)“ um, da die RMV öffentliche Proxys blockiert.';
-            } else if (res.status === 403) {
-              hint = ' → Tipp: Prüfe, ob Leerzeichen im Key sind oder ob file:// geblockt wird.';
-            }
-            showApiFeedback(
-              `Server lehnt Anfrage ab (HTTP ${res.status}).${hint}`,
-              'error',
-              `URL: ${maskedUrl}\nHTTP-Status: ${res.status} ${res.statusText || ''}\nAntwort: ${bodyPreview || '(leer)'}`
-            );
-            return;
-          }
-
-          let data;
-          try {
-            data = JSON.parse(rawBody);
-          } catch (parseErr) {
-            showApiFeedback(
-              'Antwort erhalten, aber kein gültiges JSON.',
-              'error',
-              `URL: ${maskedUrl}\nHTTP-Status: ${res.status}\nAntwort: ${bodyPreview}`
-            );
-            return;
-          }
-
-          if (data.errorCode || data.errorText) {
-            showApiFeedback(
-              `RMV API meldet Fehler: ${data.errorText || data.errorCode}`,
-              'error',
-              `URL: ${maskedUrl}\nCode: ${data.errorCode || '-'} | Text: ${data.errorText || '-'}`
-            );
-            return;
-          }
-
-          const count = Array.isArray(data.Departure) ? data.Departure.length : 0;
-          showApiFeedback(
-            `Erfolgreich! RMV API liefert Live-Daten (${count} Test-Abfahrten). Klicke jetzt auf „Speichern & Laden“.`,
-            'success',
-            `URL: ${maskedUrl}\nHTTP-Status: ${res.status} OK\nAntwort: ${bodyPreview}`
-          );
-        } catch (err) {
-          showApiFeedback(
-            `Netzwerk-/CORS-Blockade im Viewer (${err.message}). Tipp: Falls „Direkt“ vom iPhone-Viewer blockiert wird, wähle „AllOrigins Raw“ oder hinterlege einen eigenen Cloudflare Worker.`,
-            'error',
-            `URL: ${maskedUrl}\nFehler: ${err.name}: ${err.message}`
-          );
-        }
-      }
-
-      function setupTimers() {
-        if (autoRefreshTimer) clearInterval(autoRefreshTimer);
-        if (tickerTimer) clearInterval(tickerTimer);
-
-        // Live-Countdown alle 15 Sekunden aktualisieren
-        tickerTimer = setInterval(function () {
-          renderApp();
-        }, 15000);
-
-        // API Auto-Refresh
-        const sec = parseInt(config.refreshIntervalSec, 10) || 0;
-        if (sec > 0) {
-          autoRefreshTimer = setInterval(function () {
-            refreshAllData(false);
-          }, sec * 1000);
-        }
-      }
-
-      /* ===================================================================
-         EVENT LISTENER REGISTRIEREN (TOUCH & CLICK SICHER)
-         =================================================================== */
-      function bindTap(element, handler) {
-        if (!element) return;
-        let lastTouchTime = 0;
-        element.addEventListener('touchend', function (e) {
-          lastTouchTime = Date.now();
-          e.preventDefault();
-          handler.call(this, e);
-        }, { passive: false });
-        element.addEventListener('click', function (e) {
-          if (Date.now() - lastTouchTime < 450) return;
-          handler.call(this, e);
-        });
-      }
-
-      bindTap(document.getElementById('refreshBtn'), function () {
-        refreshAllData(true);
-      });
-
-      bindTap(document.getElementById('settingsBtn'), function () {
-        openSettingsModal('connections');
-      });
-
-      bindTap(document.getElementById('bannerOpenApiBtn'), function () {
-        openSettingsModal('api');
-      });
-
-      bindTap(document.getElementById('bannerCloseBtn'), function () {
-        config.bannerDismissed = true;
-        saveConfig(config);
-        renderApp();
-      });
-
-      bindTap(document.getElementById('closeSettingsBtn'), closeSettingsModal);
-
-      document.getElementById('settingsModal').addEventListener('click', function (e) {
-        if (e.target === this) closeSettingsModal();
-      });
-
-      document.querySelectorAll('.tab-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          switchTab(this.getAttribute('data-tab'));
+      list.querySelectorAll("[data-del]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.getAttribute("data-del"));
+          if (config.connections.length <= 1) return;
+          config.connections.splice(i, 1);
+          saveConfig();
+          renderConnectionsList();
         });
       });
+    }
 
-      document.getElementById('newConnectionBtn').addEventListener('click', function () {
-        resetConnectionForm();
-        document.getElementById('connectionFormCard').scrollIntoView({ behavior: 'smooth' });
-      });
+    function syncProxyFieldVisibility() {
+      const mode = document.getElementById("proxyModeSelect").value;
+      document.getElementById("customProxyField").classList.toggle("hidden", mode !== "custom");
+    }
 
-      document.getElementById('cancelEditBtn').addEventListener('click', resetConnectionForm);
-      document.getElementById('saveConnectionBtn').addEventListener('click', saveConnectionFromForm);
+    function openSettings(tab = "connections") {
+      document.getElementById("apiKeyInput").value = config.apiKey || "";
+      document.getElementById("proxyModeSelect").value = config.proxyMode || "custom";
+      document.getElementById("customProxyInput").value = config.customProxy || "";
+      syncProxyFieldVisibility();
+      renderConnectionsList();
+      switchTab(tab);
+      document.getElementById("settingsModal").classList.add("open");
+    }
 
-      // Schnellauswahl-Chips
-      document.querySelectorAll('.chip-btn').forEach(function (chip) {
-        chip.addEventListener('click', function () {
-          document.getElementById('connStationIdInput').value = this.getAttribute('data-preset-id');
-          document.getElementById('connTitleInput').value = this.getAttribute('data-preset-title');
-        });
-      });
+    function switchTab(tab) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      document.getElementById("tab-connections").classList.toggle("hidden", tab !== "connections");
+      document.getElementById("tab-api").classList.toggle("hidden", tab !== "api");
+    }
 
-      // Stationssuche
-      document.getElementById('stationSearchBtn').addEventListener('click', searchStations);
-      document.getElementById('stationSearchInput').addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          searchStations();
-        }
-      });
+    document.getElementById("settingsBtn").addEventListener("click", () => openSettings("connections"));
+    document.getElementById("closeSettingsBtn").addEventListener("click", () => {
+      document.getElementById("settingsModal").classList.remove("open");
+      loadAll();
+    });
+    document.getElementById("refreshBtn").addEventListener("click", loadAll);
 
-      document.getElementById('stationSearchResults').addEventListener('click', function (e) {
-        const item = e.target.closest('.search-item');
-        if (!item) return;
-        const pickId = item.getAttribute('data-pick-id');
-        const pickName = item.getAttribute('data-pick-name');
-        if (pickId) {
-          document.getElementById('connStationIdInput').value = pickId;
-          if (!document.getElementById('connTitleInput').value.trim()) {
-            document.getElementById('connTitleInput').value = pickName.replace(/^Frankfurt \(Main\)\s*/i, '');
-          }
-          this.classList.remove('open');
-        }
-      });
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
 
-      // Aktionen in der Liste gespeicherter Stationen (Sortieren, Bearbeiten, Löschen)
-      document.getElementById('configuredStationsList').addEventListener('click', function (e) {
-        const btn = e.target.closest('.mini-icon-btn');
-        if (!btn) return;
-        const action = btn.getAttribute('data-action');
-        const idx = parseInt(btn.getAttribute('data-idx'), 10);
+    document.getElementById("proxyModeSelect").addEventListener("change", syncProxyFieldVisibility);
 
-        if (action === 'up' && idx > 0) {
-          const tmp = config.stations[idx - 1];
-          config.stations[idx - 1] = config.stations[idx];
-          config.stations[idx] = tmp;
-          saveConfig(config);
-          renderConfiguredStationsList();
-          renderApp();
-        } else if (action === 'down' && idx < config.stations.length - 1) {
-          const tmp = config.stations[idx + 1];
-          config.stations[idx + 1] = config.stations[idx];
-          config.stations[idx] = tmp;
-          saveConfig(config);
-          renderConfiguredStationsList();
-          renderApp();
-        } else if (action === 'edit') {
-          editStationAtIndex(idx);
-        } else if (action === 'delete') {
-          config.stations.splice(idx, 1);
-          saveConfig(config);
-          renderConfiguredStationsList();
-          renderApp();
-        }
-      });
+    document.getElementById("toggleKeyBtn").addEventListener("click", () => {
+      const inp = document.getElementById("apiKeyInput");
+      const isPwd = inp.type === "password";
+      inp.type = isPwd ? "text" : "password";
+      document.getElementById("toggleKeyBtn").textContent = isPwd ? "Verbergen" : "Anzeigen";
+    });
 
-      // API Key Sichtbarkeit umschalten
-      document.getElementById('toggleKeyVisibilityBtn').addEventListener('click', function () {
-        const inp = document.getElementById('apiKeyInput');
-        const isPass = inp.type === 'password';
-        inp.type = isPass ? 'text' : 'password';
-        this.textContent = isPass ? 'Verbergen' : 'Anzeigen';
-      });
+    document.getElementById("addConnBtn").addEventListener("click", () => {
+      const title = document.getElementById("connTitle").value.trim();
+      const subtitle = document.getElementById("connSubtitle").value.trim();
+      const id = document.getElementById("connId").value.trim();
+      if (!title || !id) return;
+      config.connections.push({ id, title, subtitle });
+      saveConfig();
+      document.getElementById("connTitle").value = "";
+      document.getElementById("connSubtitle").value = "";
+      document.getElementById("connId").value = "";
+      renderConnectionsList();
+    });
 
-      document.getElementById('corsProxySelect').addEventListener('change', toggleCustomProxyField);
+    document.getElementById("saveApiBtn").addEventListener("click", () => {
+      config.apiKey = document.getElementById("apiKeyInput").value.trim();
+      config.proxyMode = document.getElementById("proxyModeSelect").value;
+      config.customProxy = document.getElementById("customProxyInput").value.trim();
+      saveConfig();
+      document.getElementById("settingsModal").classList.remove("open");
+      loadAll();
+    });
 
-      document.getElementById('testApiBtn').addEventListener('click', testRmvApiKey);
+    document.getElementById("testApiBtn").addEventListener("click", async () => {
+      config.apiKey = document.getElementById("apiKeyInput").value.trim();
+      config.proxyMode = document.getElementById("proxyModeSelect").value;
+      config.customProxy = document.getElementById("customProxyInput").value.trim();
+      saveConfig();
 
-      document.getElementById('saveApiBtn').addEventListener('click', function () {
-        config.apiKey = document.getElementById('apiKeyInput').value.trim();
-        config.corsProxy = document.getElementById('corsProxySelect').value;
-        config.customProxyUrl = document.getElementById('customProxyUrlInput').value.trim();
-        config.bannerDismissed = false;
-        saveConfig(config);
-        showApiFeedback('Gespeichert! Lade Abfahrtsdaten …', 'success');
-        refreshAllData(true);
-      });
+      const diag = document.getElementById("diagBox");
+      diag.classList.remove("hidden");
+      diag.textContent = "Teste Verbindung …";
 
-      document.getElementById('saveSystemBtn').addEventListener('click', function () {
-        config.appTitle = document.getElementById('appTitleInput').value.trim() || 'Frankfurt Abfahrten';
-        config.refreshIntervalSec = parseInt(document.getElementById('refreshIntervalSelect').value, 10) || 0;
-        saveConfig(config);
-        setupTimers();
-        renderApp();
-        showApiFeedback('Anzeige-Einstellungen übernommen.', 'success');
-      });
+      try {
+        const target = buildTargetUrl(config.connections[0]?.id || "3000001", 2);
+        const reqUrl = buildRequestUrl(target);
+        const resp = await fetchWithTimeout(reqUrl, 7000);
+        const text = await resp.text();
+        diag.textContent = `HTTP ${resp.status}\nURL: ${reqUrl.replace(/accessId=[^&]+/, "accessId=***")}\nAntwort: ${text.slice(0, 280)}`;
+      } catch (err) {
+        diag.textContent = `Fehler: ${err?.name || "Error"}: ${err?.message || String(err)}`;
+      }
+    });
 
-      // JSON Export / Import / Reset
-      document.getElementById('exportJsonBtn').addEventListener('click', function () {
-        const area = document.getElementById('backupJsonArea');
-        area.value = JSON.stringify(config, null, 2);
-        area.select();
-        try {
-          document.execCommand('copy');
-          showApiFeedback('Konfiguration als JSON angezeigt & kopiert.', 'success');
-        } catch (e) {
-          showApiFeedback('Konfiguration im Textfeld angezeigt.', 'success');
-        }
-      });
-
-      document.getElementById('importJsonBtn').addEventListener('click', function () {
-        try {
-          const parsed = JSON.parse(document.getElementById('backupJsonArea').value);
-          if (!parsed || !Array.isArray(parsed.stations)) {
-            throw new Error('Ungültiges JSON-Format (stations fehlt).');
-          }
-          config = Object.assign({}, DEFAULT_CONFIG, parsed);
-          saveConfig(config);
-          populateSystemFields();
-          renderConfiguredStationsList();
-          setupTimers();
-          refreshAllData(true);
-          showApiFeedback('Backup erfolgreich importiert!', 'success');
-        } catch (err) {
-          showApiFeedback('Import fehlgeschlagen: ' + err.message, 'error');
-        }
-      });
-
-      document.getElementById('resetDefaultsBtn').addEventListener('click', function () {
-        config.stations = JSON.parse(JSON.stringify(DEFAULT_CONFIG.stations));
-        saveConfig(config);
-        renderConfiguredStationsList();
-        refreshAllData(true);
-        showApiFeedback('Standard-Stationen wurden wiederhergestellt.', 'success');
-      });
-
-      /* ===================================================================
-         INITIALISIERUNG BEIM START
-         =================================================================== */
-      setupTimers();
-      refreshAllData(false);
-    })();
+    loadAll();
+    setInterval(loadAll, 60000);
   </script>
 </body>
 </html>
