@@ -491,6 +491,7 @@
         const pl = new Date(now + s.sched * 60000).toTimeString().slice(0, 5);
         return {
           min: s.min,
+          sortMin: s.min,
           time: rt,
           schedTime: s.delay > 0 || s.cancelled ? pl : "",
           line: s.line,
@@ -522,7 +523,7 @@
       const now = new Date();
       const nowMin = now.getHours() * 60 + now.getMinutes();
 
-      return list.map(item => {
+      const rows = list.map(item => {
         const planTime = String(item.time || "").slice(0, 5);
         const rtTime = String(item.rtTime || "").slice(0, 5);
         const activeTime = rtTime || planTime || "--:--";
@@ -538,10 +539,12 @@
         }
 
         const aMin = toMinutes(activeTime);
+        let sortMin = Number.MAX_SAFE_INTEGER;
         let minUntil = 0;
         if (aMin !== null) {
           let diff = aMin - nowMin;
-          if (diff < -720) diff += 1440;
+          if (diff < -180) diff += 1440; // Züge nach Mitternacht hinten einordnen
+          sortMin = diff;
           minUntil = Math.max(0, diff);
         }
 
@@ -550,6 +553,7 @@
 
         return {
           min: minUntil,
+          sortMin,
           time: activeTime,
           schedTime: delay > 0 || cancelled ? planTime : "",
           line: item.Product?.line || item.name || "RMV",
@@ -559,6 +563,9 @@
           cancelled
         };
       });
+
+      rows.sort((a, b) => a.sortMin - b.sortMin);
+      return rows;
     }
 
     function pillClass(line) {
