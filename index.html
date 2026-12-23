@@ -79,6 +79,14 @@
       border-color: var(--accent);
     }
 
+    .status-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
     .badge {
       display: inline-flex;
       align-items: center;
@@ -89,12 +97,34 @@
       font-weight: 800;
       letter-spacing: 0.05em;
       text-transform: uppercase;
-      margin-bottom: 8px;
     }
 
     .badge.demo { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
     .badge.live { background: rgba(22, 163, 74, 0.18); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.38); }
     .badge.err  { background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+
+    .weather-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .weather-pill.muted {
+      color: var(--muted);
+    }
+
+    .weather-desc {
+      color: var(--muted);
+      font-weight: 600;
+    }
 
     .meta {
       color: var(--muted);
@@ -406,6 +436,13 @@
       text-decoration: underline;
     }
 
+    .footer-note {
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+    }
+
     /* Modal & Einstellungen */
     .modal-backdrop {
       position: fixed;
@@ -608,10 +645,14 @@
       </div>
     </div>
 
-    <div id="statusBadge" class="badge demo">● Demo-Modus</div>
+    <div class="status-strip">
+      <div id="statusBadge" class="badge demo">● Demo-Modus</div>
+      <div id="weatherBadge" class="weather-pill muted" title="Wetter Frankfurt am Main (Open-Meteo)">🌤 -- °C</div>
+    </div>
     <div id="metaLine" class="meta">Wird initialisiert …</div>
     <div id="bannerArea"></div>
     <div id="cardsArea"></div>
+    <div class="footer-note">Fahrplandaten: RMV Open Data · Wetter: Open-Meteo (CC BY 4.0)</div>
   </div>
 
   <div class="modal-backdrop" id="settingsModal">
@@ -740,6 +781,10 @@
 
   <script>
     const STORAGE_KEY = "rmv_monitor_config_v2";
+    const WEATHER_CACHE_KEY = "ffm_weather_cache_v1";
+    const WEATHER_TTL_MS = 15 * 60 * 1000;
+    const FRANKFURT_WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=50.1109&longitude=8.6821&current=temperature_2m,weather_code,is_day&timezone=Europe%2FBerlin";
+
     const MAX_DISPLAY_JOURNEYS = 100;
     const FIXED_PROXY_MODE = "custom";
     const FIXED_WORKER_URL = "https://rmv-proxy.joahbidde321.workers.dev";
@@ -842,6 +887,72 @@
         try { localStorage.setItem(key, value); } catch (_) { memoryStorage.set(key, value); }
       }
     };
+
+    function mapWeatherCode(code, isDay = 1) {
+      const c = Number(code);
+      if (c === 0) return { icon: isDay ? "☀️" : "🌙", label: "Klar" };
+      if (c === 1) return { icon: isDay ? "🌤️" : "🌙", label: "Meist klar" };
+      if (c === 2) return { icon: "⛅", label: "Heiter" };
+      if (c === 3) return { icon: "☁️", label: "Bedeckt" };
+      if (c === 45 || c === 48) return { icon: "🌫️", label: "Nebel" };
+      if ([51, 53, 55, 56, 57].includes(c)) return { icon: "🌦️", label: "Nieselregen" };
+      if ([61, 63, 65, 66, 67, 80, 81, 82].includes(c)) return { icon: "🌧️", label: "Regen" };
+      if ([71, 73, 75, 77, 85, 86].includes(c)) return { icon: "❄️", label: "Schnee" };
+      if ([95, 96, 99].includes(c)) return { icon: "⛈️", label: "Gewitter" };
+      return { icon: "🌡️", label: "Wetter" };
+    }
+
+    function renderWeatherPill(data) {
+      const el = document.getElementById("weatherBadge");
+      if (!el) return;
+      if (!data || !Number.isFinite(Number(data.temp))) {
+        el.className = "weather-pill muted";
+        el.textContent = "🌤 -- °C";
+        return;
+      }
+      const info = mapWeatherCode(data.code, data.isDay);
+      const rounded = Math.round(Number(data.temp));
+      const updated = data.fetchedAt
+        ? new Date(data.fetchedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
+        : "";
+      el.className = "weather-pill";
+      el.title = `Frankfurt am Main: ${info.label} (${data.temp}°C)${updated ? ` · Stand ${updated}` : ""} · Open-Meteo`;
+      el.innerHTML = `<span>${info.icon}</span><span>${rounded}°C</span><span class="weather-desc">${escapeHtml(info.label)}</span>`;
+    }
+
+    async function loadWeather(force = false) {
+      let cached = null;
+      try {
+        const raw = safeStorage.get(WEATHER_CACHE_KEY);
+        if (raw) cached = JSON.parse(raw);
+      } catch (_) {}
+
+      if (cached) {
+        renderWeatherPill(cached);
+        const age = Date.now() - Number(cached.fetchedAt || 0);
+        if (!force && age < WEATHER_TTL_MS) return;
+        if (force && age < 2 * 60 * 1000) return;
+      }
+
+      try {
+        const resp = await fetchWithTimeout(FRANKFURT_WEATHER_URL, 6000);
+        if (!resp.ok) return;
+        const json = await resp.json();
+        const cur = json?.current;
+        if (!cur || !Number.isFinite(Number(cur.temperature_2m))) return;
+
+        const payload = {
+          temp: Number(cur.temperature_2m),
+          code: Number(cur.weather_code ?? -1),
+          isDay: Number(cur.is_day ?? 1),
+          fetchedAt: Date.now()
+        };
+        safeStorage.set(WEATHER_CACHE_KEY, JSON.stringify(payload));
+        renderWeatherPill(payload);
+      } catch (_) {
+        // Stiller Fallback auf gecachten Stand
+      }
+    }
 
     function clampJourneys(val, fallback = 6) {
       const parsed = Number(val);
@@ -1521,9 +1632,10 @@
       area.innerHTML = `<div class="banner">${html}</div>`;
     }
 
-    async function loadAll() {
+    async function loadAll(forceWeather = false) {
       document.getElementById("appTitle").textContent = config.title || "Frankfurt Abfahrten";
       document.getElementById("metaLine").textContent = `Stand: ${new Date().toLocaleString("de-DE")}`;
+      loadWeather(forceWeather);
 
       const hasKey = Boolean(config.apiKey && config.apiKey.trim());
       if (!hasKey) {
@@ -1730,9 +1842,9 @@
     document.getElementById("settingsBtn").addEventListener("click", () => openSettings("connections"));
     document.getElementById("closeSettingsBtn").addEventListener("click", () => {
       document.getElementById("settingsModal").classList.remove("open");
-      loadAll();
+      loadAll(false);
     });
-    document.getElementById("refreshBtn").addEventListener("click", loadAll);
+    document.getElementById("refreshBtn").addEventListener("click", () => loadAll(true));
 
     document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
 
@@ -1862,7 +1974,7 @@
       config.apiKey = document.getElementById("apiKeyInput").value.trim();
       saveConfig();
       document.getElementById("settingsModal").classList.remove("open");
-      loadAll();
+      loadAll(false);
     });
 
     document.getElementById("testApiBtn").addEventListener("click", async () => {
@@ -1884,8 +1996,8 @@
       }
     });
 
-    loadAll();
-    setInterval(loadAll, 60000);
+    loadAll(false);
+    setInterval(() => loadAll(false), 60000);
   </script>
 </body>
 </html>
