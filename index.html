@@ -627,9 +627,72 @@
     const FIXED_WORKER_URL = "https://rmv-proxy.joahbidde321.workers.dev";
 
     const DEFAULT_CONNECTIONS = [
-      { id: "3000001", title: "U-Bahn – Willy-Brandt-Platz", subtitle: "U1, U2, U3, U8", maxJourneys: 6, lineFilter: "", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "all" },
-      { id: "3000002", title: "S-Bahn – Hauptwache", subtitle: "S1, S2, S3, S4, S5, S6", maxJourneys: 6, lineFilter: "", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "all" },
-      { id: "3000049", title: "S-Bahn-Abfahrten Nied Bahnhof", subtitle: "Linie S1, S2", maxJourneys: 6, lineFilter: "", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "all" }
+      {
+        id: "3000137",
+        title: "Frankfurt (Main) Neumarkt",
+        subtitle: "59",
+        maxJourneys: 3,
+        lineFilter: "",
+        directionFilter: "",
+        dirPresetA: "",
+        dirPresetB: "",
+        activeDirMode: "a"
+      },
+      {
+        id: "3000140",
+        title: "Frankfurt (Main) Nied Bahnhof",
+        subtitle: "S1, S2, S6",
+        maxJourneys: 3,
+        lineFilter: "S1, S2, S6",
+        directionFilter: "",
+        dirPresetA: "Dietzenbach, Rödermark",
+        dirPresetB: "Wiesbaden",
+        activeDirMode: "a"
+      },
+      {
+        id: "3000010",
+        title: "Frankfurt Hbf",
+        subtitle: "ICE, 1, 3, 40, 52, ECE",
+        maxJourneys: 3,
+        lineFilter: "U4",
+        directionFilter: "",
+        dirPresetA: "",
+        dirPresetB: "",
+        activeDirMode: "b"
+      },
+      {
+        id: "3000004",
+        title: "F Willy-Brandt-Platz",
+        subtitle: "U1, U2, U3, U4, U5, U8",
+        maxJourneys: 3,
+        lineFilter: "U1, U2, U3, U4, U5, U8",
+        directionFilter: "",
+        dirPresetA: "Ginnheim, Eschbach, Oberursel, Riedberg",
+        dirPresetB: "",
+        activeDirMode: "a"
+      },
+      {
+        id: "3000001",
+        title: "Hauptwache",
+        subtitle: "",
+        maxJourneys: 3,
+        lineFilter: "S1, S2",
+        directionFilter: "",
+        dirPresetA: "Wiesbaden, Niedernhausen",
+        dirPresetB: "Rödermark, Dietzenbach",
+        activeDirMode: "a"
+      },
+      {
+        id: "3001997",
+        title: "F Nied Bf/Friedhof Bus",
+        subtitle: "59",
+        maxJourneys: 3,
+        lineFilter: "59",
+        directionFilter: "",
+        dirPresetA: "",
+        dirPresetB: "",
+        activeDirMode: "a"
+      }
     ];
 
     const memoryStorage = new Map();
@@ -669,21 +732,23 @@
         apiKey: "",
         proxyMode: FIXED_PROXY_MODE,
         customProxy: FIXED_WORKER_URL,
-        connections: DEFAULT_CONNECTIONS
+        connections: DEFAULT_CONNECTIONS.map(normalizeConnection)
       };
       try {
         const raw = safeStorage.get(STORAGE_KEY);
         if (!raw) return base;
         const parsed = JSON.parse(raw);
-        const list = Array.isArray(parsed.connections) && parsed.connections.length
+        const hasConnectionsField = Array.isArray(parsed.connections);
+        const list = hasConnectionsField
           ? parsed.connections.map(normalizeConnection).filter(c => c.id)
-          : DEFAULT_CONNECTIONS;
+          : DEFAULT_CONNECTIONS.map(normalizeConnection);
         return {
           ...base,
           ...parsed,
+          title: typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim() : base.title,
           proxyMode: FIXED_PROXY_MODE,
           customProxy: FIXED_WORKER_URL,
-          connections: list.length ? list : DEFAULT_CONNECTIONS
+          connections: list.length ? list : DEFAULT_CONNECTIONS.map(normalizeConnection)
         };
       } catch (_) {
         return base;
