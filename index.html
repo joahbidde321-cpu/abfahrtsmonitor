@@ -48,7 +48,7 @@
       letter-spacing: -0.025em;
     }
 
-    .actions { display: flex; gap: 8px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
     button.icon-btn {
       width: 42px;
@@ -59,6 +59,24 @@
       color: var(--text);
       font-size: 18px;
       cursor: pointer;
+    }
+
+    button.pill-btn {
+      height: 42px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    button.pill-btn:hover {
+      color: var(--text);
+      border-color: var(--accent);
     }
 
     .badge {
@@ -99,21 +117,95 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 18px;
-      padding: 16px 12px 10px;
-      margin-bottom: 18px;
+      padding: 12px 12px 10px;
+      margin-bottom: 14px;
+    }
+
+    .card-toggle {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      padding: 4px 2px 6px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .card-toggle-main {
+      min-width: 0;
+      flex: 1;
     }
 
     .card h2 {
-      margin: 0 0 4px;
-      font-size: 22px;
+      margin: 0 0 3px;
+      font-size: 20px;
       font-weight: 800;
       letter-spacing: -0.02em;
     }
 
     .card-sub {
       color: var(--muted);
+      font-size: 13px;
+    }
+
+    .card-preview {
+      margin-top: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #cbd5e1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 10px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .card-preview strong {
+      color: #4ade80;
+      font-weight: 800;
+    }
+
+    .card-preview.warn strong {
+      color: #fbbf24;
+    }
+
+    .chevron {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       font-size: 14px;
-      margin-bottom: 10px;
+      flex-shrink: 0;
+      transition: transform 0.16s ease;
+    }
+
+    .card.open .chevron {
+      transform: rotate(180deg);
+      border-color: var(--accent);
+    }
+
+    .card-body {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .card.collapsed .card-body {
+      display: none;
     }
 
     .mode-toggle {
@@ -509,6 +601,8 @@
     <div class="top">
       <h1 id="appTitle">Frankfurt Abfahrten</h1>
       <div class="actions">
+        <button class="pill-btn" id="expandAllBtn" type="button" title="Alle aufklappen">Alle auf</button>
+        <button class="pill-btn" id="collapseAllBtn" type="button" title="Alle einklappen">Alle zu</button>
         <button class="icon-btn" id="refreshBtn" title="Aktualisieren">↻</button>
         <button class="icon-btn" id="settingsBtn" title="Einstellungen">⚙</button>
       </div>
@@ -669,7 +763,8 @@
         dirPresetA: "",
         dirPresetB: "",
         activeDirMode: "a",
-        activeTransportMode: "all"
+        activeTransportMode: "all",
+        collapsed: true
       },
       {
         id: "3000140",
@@ -681,7 +776,8 @@
         dirPresetA: "Dietzenbach, Rödermark",
         dirPresetB: "Wiesbaden",
         activeDirMode: "a",
-        activeTransportMode: "all"
+        activeTransportMode: "all",
+        collapsed: true
       },
       {
         id: "3000010",
@@ -693,7 +789,8 @@
         dirPresetA: "",
         dirPresetB: "",
         activeDirMode: "b",
-        activeTransportMode: "all"
+        activeTransportMode: "all",
+        collapsed: true
       },
       {
         id: "3000004",
@@ -705,7 +802,8 @@
         dirPresetA: "Ginnheim, Eschbach, Oberursel, Riedberg",
         dirPresetB: "",
         activeDirMode: "a",
-        activeTransportMode: "all"
+        activeTransportMode: "all",
+        collapsed: true
       },
       {
         id: "3000001",
@@ -717,7 +815,8 @@
         dirPresetA: "Wiesbaden, Niedernhausen",
         dirPresetB: "Rödermark, Dietzenbach",
         activeDirMode: "a",
-        activeTransportMode: "all"
+        activeTransportMode: "all",
+        collapsed: true
       },
       {
         id: "3001997",
@@ -729,7 +828,8 @@
         dirPresetA: "",
         dirPresetB: "",
         activeDirMode: "a",
-        activeTransportMode: "all"
+        activeTransportMode: "all",
+        collapsed: true
       }
     ];
 
@@ -763,7 +863,8 @@
         dirPresetA: String(c?.dirPresetA || "").trim(),
         dirPresetB: String(c?.dirPresetB || "").trim(),
         activeDirMode: mode === "a" || mode === "b" ? mode : "all",
-        activeTransportMode: validTransport.includes(tMode) ? tMode : "all"
+        activeTransportMode: validTransport.includes(tMode) ? tMode : "all",
+        collapsed: typeof c?.collapsed === "boolean" ? c.collapsed : true
       };
     }
 
@@ -1256,6 +1357,19 @@
       return `<span class="${cls}">${prefixHtml}<span>${escapeHtml(main)}</span></span>`;
     }
 
+    function buildCardPreview(rows, error, mode) {
+      if (error) {
+        return `<span class="card-preview warn"><strong>Fehler</strong> · ${escapeHtml(error)}</span>`;
+      }
+      const next = rows.find(r => !r.cancelled) || rows[0];
+      if (!next) {
+        return `<span class="card-preview">Keine passenden Abfahrten</span>`;
+      }
+      const dep = next.min === 0 && !next.cancelled ? "Jetzt" : `${next.min} min`;
+      const tag = mode === "live" ? "Live" : "Demo";
+      return `<span class="card-preview"><strong>${escapeHtml(dep)}</strong> · ${escapeHtml(next.line)} → ${escapeHtml(compactLabel(next.direction))} (${tag})</span>`;
+    }
+
     function renderCards(items, mode) {
       lastLoadedState = { items, mode };
       const area = document.getElementById("cardsArea");
@@ -1263,6 +1377,7 @@
       area.innerHTML = items.map((item, idx) => {
         const view = applyConnectionFilters(item.rawRows, item.conn);
         const rows = view.rows;
+        const isCollapsed = item.conn.collapsed !== false;
         const cancelCount = rows.filter(r => r.cancelled).length;
         const filterInfo = [
           item.conn.lineFilter ? `Linien: ${item.conn.lineFilter}` : "",
@@ -1331,26 +1446,44 @@
           : "";
 
         return `
-          <section class="card">
-            <h2>${escapeHtml(item.conn.title)}</h2>
-            <div class="card-sub">${escapeHtml(summary)}</div>
-            ${transportHtml}
-            ${toggleHtml}
-            ${errHtml}
-            <table>
-              <thead>
-                <tr>
-                  <th>Abfahrt</th>
-                  <th>Linie</th>
-                  <th>Ziel</th>
-                  <th class="num">Gleis</th>
-                </tr>
-              </thead>
-              <tbody>${rowsHtml}</tbody>
-            </table>
+          <section class="card ${isCollapsed ? "collapsed" : "open"}">
+            <button type="button" class="card-toggle" data-toggle-card="${idx}" aria-expanded="${!isCollapsed}">
+              <div class="card-toggle-main">
+                <h2>${escapeHtml(item.conn.title)}</h2>
+                <div class="card-sub">${escapeHtml(summary)}</div>
+                ${buildCardPreview(rows, item.error, mode)}
+              </div>
+              <span class="chevron" aria-hidden="true">▾</span>
+            </button>
+            <div class="card-body">
+              ${transportHtml}
+              ${toggleHtml}
+              ${errHtml}
+              <table>
+                <thead>
+                  <tr>
+                    <th>Abfahrt</th>
+                    <th>Linie</th>
+                    <th>Ziel</th>
+                    <th class="num">Gleis</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
           </section>
         `;
       }).join("");
+
+      area.querySelectorAll("[data-toggle-card]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const cardIdx = Number(btn.getAttribute("data-toggle-card"));
+          if (!config.connections[cardIdx]) return;
+          config.connections[cardIdx].collapsed = config.connections[cardIdx].collapsed === false;
+          saveConfig();
+          renderCards(lastLoadedState.items, lastLoadedState.mode);
+        });
+      });
 
       area.querySelectorAll("[data-transport-mode]").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -1582,6 +1715,18 @@
       document.getElementById("tab-api").classList.toggle("hidden", tab !== "api");
     }
 
+    document.getElementById("expandAllBtn").addEventListener("click", () => {
+      config.connections.forEach(c => { c.collapsed = false; });
+      saveConfig();
+      renderCards(lastLoadedState.items, lastLoadedState.mode);
+    });
+
+    document.getElementById("collapseAllBtn").addEventListener("click", () => {
+      config.connections.forEach(c => { c.collapsed = true; });
+      saveConfig();
+      renderCards(lastLoadedState.items, lastLoadedState.mode);
+    });
+
     document.getElementById("settingsBtn").addEventListener("click", () => openSettings("connections"));
     document.getElementById("closeSettingsBtn").addEventListener("click", () => {
       document.getElementById("settingsModal").classList.remove("open");
@@ -1698,7 +1843,7 @@
       const dirPresetA = document.getElementById("connDirA").value.trim();
       const dirPresetB = document.getElementById("connDirB").value.trim();
       if (!title || !id) return;
-      config.connections.push({ id, title, subtitle, maxJourneys, lineFilter, directionFilter, dirPresetA, dirPresetB, activeDirMode: "all", activeTransportMode: "all" });
+      config.connections.push({ id, title, subtitle, maxJourneys, lineFilter, directionFilter, dirPresetA, dirPresetB, activeDirMode: "all", activeTransportMode: "all", collapsed: true });
       saveConfig();
       document.getElementById("connTitle").value = "";
       document.getElementById("connSubtitle").value = "";
