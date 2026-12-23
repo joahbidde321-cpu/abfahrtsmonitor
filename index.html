@@ -152,13 +152,55 @@
     .banner-title { font-weight: 700; margin-bottom: 3px; }
     .banner-link { display: inline-block; margin-top: 6px; color: #60a5fa; text-decoration: none; font-weight: 600; }
 
+    .card-swipe-wrap {
+      position: relative;
+      margin-bottom: 14px;
+      border-radius: 18px;
+      overflow: hidden;
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid transparent;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .card-swipe-wrap.swiping {
+      border-color: rgba(59, 130, 246, 0.45);
+    }
+
+    .card-swipe-wrap.swipe-ready {
+      background: rgba(34, 197, 94, 0.22);
+      border-color: rgba(34, 197, 94, 0.55);
+    }
+
+    .card-swipe-bg {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      padding: 0 18px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #93c5fd;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.12s ease, color 0.12s ease;
+    }
+
+    .card-swipe-wrap.swiping .card-swipe-bg { opacity: 1; }
+    .card-swipe-wrap.swipe-ready .card-swipe-bg { color: #4ade80; }
+
     .card {
+      position: relative;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 12px 12px 10px;
-      margin-bottom: 14px;
-      transition: border-color 0.14s ease, transform 0.14s ease;
+      margin-bottom: 0;
+      transition: border-color 0.14s ease, transform 0.18s ease;
+      will-change: transform;
+    }
+
+    .card.dragging {
+      transition: none;
     }
 
     .card.long-pressing {
@@ -181,7 +223,7 @@
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
-      touch-action: manipulation;
+      touch-action: pan-y;
     }
 
     .card-toggle-main { min-width: 0; flex: 1; }
@@ -234,6 +276,12 @@
       border-color: rgba(239, 68, 68, 0.4);
       background: rgba(127, 29, 29, 0.25);
       color: #fecaca;
+    }
+
+    .walk-box.alarm {
+      border-color: rgba(34, 197, 94, 0.42);
+      background: rgba(22, 163, 74, 0.14);
+      color: #dcfce7;
     }
 
     .walk-box a {
@@ -658,7 +706,7 @@
       <div id="weatherBadge" class="weather-pill muted" title="Wetter Frankfurt am Main (Open-Meteo)">🌤 -- °C</div>
       <div id="sp500Badge" class="market-pill muted" title="S&P 500 (^GSPC)">📈 S&amp;P 500 --</div>
     </div>
-    <div id="metaLine" class="meta">Wird initialisiert … · Tipp: Karte gedrückt halten für GPS-Fußweg</div>
+    <div id="metaLine" class="meta">Wird initialisiert … · Swipe rechts: 5-Min-Alarm · Gedrückt halten: GPS-Fußweg</div>
     <div id="bannerArea"></div>
     <div id="cardsArea"></div>
     <div class="footer-note">Fahrplandaten: RMV Open Data · Wetter: Open-Meteo · Markt: S&amp;P 500 · Fußweg: OSRM / Haversine</div>
@@ -811,6 +859,9 @@
     const SP500_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=1d&interval=1m&includePrePost=false";
 
     const LONG_PRESS_MS = 550;
+    const SWIPE_TRIGGER_PX = 85;
+    const ALARM_LEAD_MINUTES = 5;
+    const SHORTCUT_NAME = "RMV Alarm";
 
     const MAX_DISPLAY_JOURNEYS = 100;
     const FIXED_PROXY_MODE = "custom";
@@ -853,6 +904,7 @@
     };
 
     const walkInfoByStationId = new Map();
+    const alarmInfoByStationId = new Map();
     const suppressedClickCards = new Set();
 
     function parseCoord(val) {
@@ -1430,6 +1482,52 @@
       renderCards(lastLoadedState.items, lastLoadedState.mode);
     }
 
+    function buildShortcutAlarmUrl(minutes) {
+      const mins = Math.max(1, Math.round(Number(minutes) || 1));
+      return `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}&input=text&text=${encodeURIComponent(String(mins))}`;
+    }
+
+    function triggerShortcutAlarm(cardIdx) {
+      const item = lastLoadedState.items[cardIdx];
+      if (!item) return;
+
+      const view = applyConnectionFilters(item.rawRows, item.conn);
+      const next = view.rows.find(r => !r.cancelled) || view.rows[0];
+      if (!next) {
+        alarmInfoByStationId.set(item.conn.id, {
+          error: true,
+          text: "Keine anstehende Abfahrt für einen Alarm gefunden."
+        });
+        renderCards(lastLoadedState.items, lastLoadedState.mode);
+        return;
+      }
+
+      const depMin = Number(next.min);
+      if (!Number.isFinite(depMin) || depMin <= ALARM_LEAD_MINUTES) {
+        alarmInfoByStationId.set(item.conn.id, {
+          error: true,
+          text: `${next.line} fährt schon in ${Math.max(0, depMin)} min (${next.time}) – kein 5-Min-Vorab-Wecker nötig.`
+        });
+        renderCards(lastLoadedState.items, lastLoadedState.mode);
+        return;
+      }
+
+      const alarmInMin = depMin - ALARM_LEAD_MINUTES;
+      const targetTime = new Date(Date.now() + alarmInMin * 60000).toLocaleTimeString("de-DE", {
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+      const shortcutUrl = buildShortcutAlarmUrl(alarmInMin);
+
+      alarmInfoByStationId.set(item.conn.id, {
+        text: `⏰ Wecker in ${alarmInMin} min (um ${targetTime}) · ${next.line} um ${next.time}`,
+        shortcutUrl
+      });
+      renderCards(lastLoadedState.items, lastLoadedState.mode);
+
+      window.location.href = shortcutUrl;
+    }
+
     function getDemoRows() {
       const now = Date.now();
       const samples = [
@@ -1609,6 +1707,13 @@
       return `<span class="card-preview"><strong>${escapeHtml(dep)}</strong> · ${escapeHtml(next.line)} → ${escapeHtml(compactLabel(next.direction))} (${tag})</span>`;
     }
 
+    function getSwipeHintText(rows) {
+      const next = rows.find(r => !r.cancelled) || rows[0];
+      if (!next) return "⏰ Keine Abfahrt für Alarm";
+      if (next.min <= ALARM_LEAD_MINUTES) return `⏰ Fährt schon in ${next.min} min`;
+      return `⏰ Wecker in ${next.min - ALARM_LEAD_MINUTES} min (5 min vorher)`;
+    }
+
     function renderCards(items, mode) {
       lastLoadedState = { items, mode };
       const area = document.getElementById("cardsArea");
@@ -1636,6 +1741,14 @@
           ? `<div class="walk-box ${walk.error ? "err" : ""}">
                <span>${escapeHtml(walk.text)}</span>
                ${walk.mapsUrl ? `<a href="${escapeHtml(walk.mapsUrl)}" target="_blank" rel="noopener">Route öffnen →</a>` : ""}
+             </div>`
+          : "";
+
+        const alarm = alarmInfoByStationId.get(item.conn.id);
+        const alarmHtml = alarm
+          ? `<div class="walk-box ${alarm.error ? "err" : "alarm"}">
+               <span>${escapeHtml(alarm.text)}</span>
+               ${alarm.shortcutUrl ? `<a href="${escapeHtml(alarm.shortcutUrl)}">Erneut →</a>` : ""}
              </div>`
           : "";
 
@@ -1670,51 +1783,75 @@
           : `<tr><td colspan="4" style="color:var(--muted);">Keine passenden Abfahrten gefunden.</td></tr>`;
 
         const errHtml = item.error ? `<div class="card-err">Fehler: ${escapeHtml(item.error)}</div>` : "";
+        const swipeHint = getSwipeHintText(rows);
 
         return `
-          <section class="card ${isCollapsed ? "collapsed" : "open"}" data-card-section="${idx}">
-            <button type="button" class="card-toggle" data-toggle-card="${idx}" aria-expanded="${!isCollapsed}">
-              <div class="card-toggle-main">
-                <h2>${escapeHtml(item.conn.title)}</h2>
-                <div class="card-sub">${escapeHtml(summary)}</div>
-                ${buildCardPreview(rows, item.error, mode)}
-                ${walkHtml}
+          <div class="card-swipe-wrap" data-swipe-wrap="${idx}">
+            <div class="card-swipe-bg">${escapeHtml(swipeHint)}</div>
+            <section class="card ${isCollapsed ? "collapsed" : "open"}" data-card-section="${idx}">
+              <button type="button" class="card-toggle" data-toggle-card="${idx}" aria-expanded="${!isCollapsed}">
+                <div class="card-toggle-main">
+                  <h2>${escapeHtml(item.conn.title)}</h2>
+                  <div class="card-sub">${escapeHtml(summary)}</div>
+                  ${buildCardPreview(rows, item.error, mode)}
+                  ${alarmHtml}
+                  ${walkHtml}
+                </div>
+                <span class="chevron" aria-hidden="true">▾</span>
+              </button>
+              <div class="card-body">
+                ${transportHtml}
+                ${toggleHtml}
+                ${errHtml}
+                <table>
+                  <thead><tr><th>Abfahrt</th><th>Linie</th><th>Ziel</th><th class="num">Gleis</th></tr></thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
               </div>
-              <span class="chevron" aria-hidden="true">▾</span>
-            </button>
-            <div class="card-body">
-              ${transportHtml}
-              ${toggleHtml}
-              ${errHtml}
-              <table>
-                <thead><tr><th>Abfahrt</th><th>Linie</th><th>Ziel</th><th class="num">Gleis</th></tr></thead>
-                <tbody>${rowsHtml}</tbody>
-              </table>
-            </div>
-          </section>`;
+            </section>
+          </div>`;
       }).join("");
 
       area.querySelectorAll("[data-toggle-card]").forEach(btn => {
         const cardIdx = Number(btn.getAttribute("data-toggle-card"));
         const cardEl = btn.closest("[data-card-section]");
+        const wrapEl = btn.closest("[data-swipe-wrap]");
         let timer = null;
-        let fired = false;
+        let longPressFired = false;
+        let swipeActive = false;
+        let swipeCommitted = false;
+        let pointerId = null;
         let startX = 0;
         let startY = 0;
+        let deltaX = 0;
 
         const clearTimer = () => {
           if (timer) { clearTimeout(timer); timer = null; }
           cardEl?.classList.remove("long-pressing");
         };
 
+        const resetSwipeVisuals = () => {
+          swipeActive = false;
+          deltaX = 0;
+          if (cardEl) {
+            cardEl.classList.remove("dragging");
+            cardEl.style.transform = "";
+          }
+          wrapEl?.classList.remove("swiping", "swipe-ready");
+        };
+
         btn.addEventListener("pointerdown", e => {
           if (e.button && e.button !== 0) return;
-          fired = false;
+          longPressFired = false;
+          swipeActive = false;
+          swipeCommitted = false;
+          pointerId = e.pointerId;
           startX = e.clientX;
           startY = e.clientY;
+          deltaX = 0;
           cardEl?.classList.add("long-pressing");
           timer = setTimeout(() => {
-            fired = true;
+            longPressFired = true;
             suppressedClickCards.add(cardIdx);
             cardEl?.classList.remove("long-pressing");
             triggerWalkingCheck(cardIdx);
@@ -1722,17 +1859,53 @@
         });
 
         btn.addEventListener("pointermove", e => {
-          if (!timer) return;
-          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 12) clearTimer();
+          if (pointerId !== null && e.pointerId !== pointerId) return;
+          const dx = e.clientX - startX;
+          const dy = e.clientY - startY;
+
+          if (!swipeActive) {
+            if (Math.hypot(dx, dy) > 12) clearTimer();
+            if (dx > 16 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+              swipeActive = true;
+              cardEl?.classList.add("dragging");
+              wrapEl?.classList.add("swiping");
+              try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+          }
+
+          if (swipeActive && cardEl) {
+            deltaX = Math.max(0, Math.min(140, dx));
+            cardEl.style.transform = `translateX(${deltaX}px)`;
+            wrapEl?.classList.toggle("swipe-ready", deltaX >= SWIPE_TRIGGER_PX);
+          }
         });
 
-        btn.addEventListener("pointerup", clearTimer);
-        btn.addEventListener("pointercancel", clearTimer);
-        btn.addEventListener("pointerleave", clearTimer);
+        const finishPointer = e => {
+          if (pointerId !== null && e.pointerId !== pointerId) return;
+          clearTimer();
+          const shouldTriggerAlarm = swipeActive && deltaX >= SWIPE_TRIGGER_PX;
+          if (swipeActive) {
+            suppressedClickCards.add(cardIdx);
+            swipeCommitted = shouldTriggerAlarm;
+          }
+          resetSwipeVisuals();
+          pointerId = null;
+
+          if (shouldTriggerAlarm) {
+            triggerShortcutAlarm(cardIdx);
+          }
+        };
+
+        btn.addEventListener("pointerup", finishPointer);
+        btn.addEventListener("pointercancel", e => {
+          clearTimer();
+          resetSwipeVisuals();
+          pointerId = null;
+        });
         btn.addEventListener("contextmenu", e => e.preventDefault());
 
         btn.addEventListener("click", () => {
-          if (fired || suppressedClickCards.has(cardIdx)) {
+          if (longPressFired || swipeCommitted || suppressedClickCards.has(cardIdx)) {
             suppressedClickCards.delete(cardIdx);
             return;
           }
@@ -1778,7 +1951,7 @@
 
     async function loadAll(forceAux = false) {
       document.getElementById("appTitle").textContent = config.title || "Frankfurt Abfahrten";
-      document.getElementById("metaLine").textContent = `Stand: ${new Date().toLocaleString("de-DE")} · Tipp: Karte gedrückt halten für GPS-Fußweg`;
+      document.getElementById("metaLine").textContent = `Stand: ${new Date().toLocaleString("de-DE")} · Swipe rechts: 5-Min-Alarm · Gedrückt halten: GPS-Fußweg`;
       syncAuxVisibility();
       loadWeather(forceAux);
       loadSp500(forceAux);
