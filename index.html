@@ -771,12 +771,12 @@
     const FIXED_WORKER_URL = "https://rmv-proxy.joahbidde321.workers.dev";
 
     const FALLBACK_COORDS = {
-      "3000137": { lat: 50.1055, lon: 8.5988 }, // Frankfurt (Main) Neumarkt
-      "3000140": { lat: 50.1046, lon: 8.5957 }, // Frankfurt (Main) Nied Bahnhof
-      "3000010": { lat: 50.1071, lon: 8.6638 }, // Frankfurt Hbf
-      "3000004": { lat: 50.1128, lon: 8.6725 }, // Willy-Brandt-Platz
-      "3000001": { lat: 50.1144, lon: 8.6783 }, // Hauptwache
-      "3001997": { lat: 50.1036, lon: 8.5936 }  // Nied Bf/Friedhof
+      "3000137": { lat: 50.1055, lon: 8.5988 },
+      "3000140": { lat: 50.1046, lon: 8.5957 },
+      "3000010": { lat: 50.1071, lon: 8.6638 },
+      "3000004": { lat: 50.1128, lon: 8.6725 },
+      "3000001": { lat: 50.1144, lon: 8.6783 },
+      "3001997": { lat: 50.1036, lon: 8.5936 }
     };
 
     const TRANSPORT_LABELS = {
@@ -1185,19 +1185,23 @@
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const json = await resp.json();
         const route = json?.routes?.[0];
-        if (route && Number.isFinite(Number(route.distance)) && Number.isFinite(Number(route.duration))) {
-          return {
-            meters: Number(route.distance),
-            minutes: Math.max(1, Math.round(Number(route.duration) / 60)),
-            kind: "Fußweg"
-          };
+        const meters = Number(route?.distance);
+        const seconds = Number(route?.duration);
+
+        if (Number.isFinite(meters) && meters > 0) {
+          const speedKmh = Number.isFinite(seconds) && seconds > 0 ? (meters / seconds) * 3.6 : 0;
+          const minutes = (speedKmh >= 2.5 && speedKmh <= 7.5)
+            ? Math.max(1, Math.round(seconds / 60))
+            : Math.max(1, Math.round(meters / 83.3));
+          return { meters, minutes, kind: "Fußweg" };
         }
       } catch (_) {}
 
       const airMeters = haversineMeters(fromLat, fromLon, toLat, toLon);
+      const estWalkMeters = airMeters * 1.25;
       return {
-        meters: airMeters,
-        minutes: Math.max(1, Math.round((airMeters * 1.25) / 83.3)),
+        meters: estWalkMeters,
+        minutes: Math.max(1, Math.round(estWalkMeters / 83.3)),
         kind: "Luftlinie (Fallback)"
       };
     }
