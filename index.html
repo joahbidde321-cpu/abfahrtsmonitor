@@ -442,17 +442,6 @@
 
     .row-cancel .line-pill { opacity: 0.65; }
 
-    .inline-link {
-      background: none;
-      border: none;
-      color: #60a5fa;
-      font-weight: 600;
-      font-size: inherit;
-      padding: 0;
-      cursor: pointer;
-      text-decoration: underline;
-    }
-
     .footer-note {
       margin-top: 8px;
       font-size: 11px;
@@ -460,7 +449,6 @@
       text-align: center;
     }
 
-    /* Modal & Einstellungen */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -573,7 +561,6 @@
     }
 
     .conn-actions { display: flex; gap: 6px; flex-shrink: 0; }
-    .conn-meta-note { font-size: 11px; color: var(--muted); margin-top: 6px; }
 
     .search-box {
       padding: 12px;
@@ -809,15 +796,19 @@
     const walkInfoByStationId = new Map();
     const suppressedClickCards = new Set();
 
-    function isValidCoordPair(lat, lon) {
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
-      if (Math.abs(lat) < 0.0001 && Math.abs(lon) < 0.0001) return false;
-      return Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
-    }
-
     function parseCoord(val) {
       if (val === null || val === undefined || val === "") return NaN;
       return Number(val);
+    }
+
+    function isValidCoordPair(lat, lon) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
+      if (Math.abs(lat) < 0.0001 && Math.abs(lon) < 0.0001) return false;
+      return lat >= 49.4 && lat <= 50.8 && lon >= 7.6 && lon <= 9.8;
+    }
+
+    function normalizeExtId(val) {
+      return String(val || "").replace(/^0+/, "").trim();
     }
 
     function mapWeatherCode(code, isDay = 1) {
@@ -1132,7 +1123,7 @@
       }
     }
 
-    // --- GPS & Fußweg-Berechnung (mit Koordinaten-Fallback) ---
+    // --- GPS & Fußweg-Berechnung (mit Neuprüfung & strenger RMV-Filterung) ---
     function haversineMeters(lat1, lon1, lat2, lon2) {
       const R = 6371000;
       const toRad = d => (d * Math.PI) / 180;
@@ -1163,30 +1154,53 @@
       });
     }
 
-    async function resolveStationCoords(conn) {
+    function pickVerifiedRmvMatch(hits, conn) {
+      const targetId = normalizeExtId(conn.id);
+      const validHits = hits.filter(h => isValidCoordPair(h.lat, h.lon));
+      if (!validHits.length) return null;
+
+      // 1. Exakter extId-Treffer (mit oder ohne führende Nullen)
+      const exactId = validHits.find(h => normalizeExtId(h.extId) === targetId);
+      if (exactId) return exactId;
+
+      // 2. Kein beliebiger Treffer ohne ID-Match, um falsche Haltestellen/POIs zu ignorieren
+      return null;
+    }
+
+    async function resolveStationCoords(conn, forceRefresh = false) {
+      const targetId = normalizeExtId(conn.id);
+      const fb = FALLBACK_COORDS[conn.id];
+
+      if (config.apiKey && config.apiKey.trim()) {
+        const queries = [conn.id, conn.title].filter(Boolean);
+        for (const query of queries) {
+          try {
+            const resp = await fetchWithTimeout(buildRequestUrl(buildLocationSearchUrl(query)), 6000);
+            if (!resp.ok) continue;
+            const json = await resp.json();
+            const hits = parseLocationHits(json);
+            const match = pickVerifiedRmvMatch(hits, conn);
+            if (match && normalizeExtId(match.extId) === targetId) {
+              const changed =
+                !isValidCoordPair(conn.lat, conn.lon) ||
+                haversineMeters(conn.lat, conn.lon, match.lat, match.lon) > 150;
+              conn.lat = match.lat;
+              conn.lon = match.lon;
+              saveConfig();
+              return {
+                lat: match.lat,
+                lon: match.lon,
+                source: changed || forceRefresh ? "RMV (aktualisiert)" : "RMV"
+              };
+            }
+          } catch (_) {}
+        }
+      }
+
       if (isValidCoordPair(conn.lat, conn.lon)) {
         return { lat: conn.lat, lon: conn.lon, source: "gespeichert" };
       }
 
-      if (config.apiKey && config.apiKey.trim()) {
-        try {
-          const resp = await fetchWithTimeout(buildRequestUrl(buildLocationSearchUrl(conn.title || conn.id)), 6000);
-          if (resp.ok) {
-            const json = await resp.json();
-            const hits = parseLocationHits(json);
-            const match = hits.find(h => h.extId === conn.id && isValidCoordPair(h.lat, h.lon))
-              || hits.find(h => isValidCoordPair(h.lat, h.lon));
-            if (match) {
-              conn.lat = match.lat;
-              conn.lon = match.lon;
-              saveConfig();
-              return { lat: match.lat, lon: match.lon, source: "RMV" };
-            }
-          }
-        } catch (_) {}
-      }
-
-      const fb = FALLBACK_COORDS[conn.id];
       if (fb && isValidCoordPair(fb.lat, fb.lon)) {
         conn.lat = fb.lat;
         conn.lon = fb.lon;
@@ -1199,7 +1213,7 @@
 
     async function fetchWalkingRoute(fromLat, fromLon, toLat, toLon) {
       const url = `https://router.project-osrm.org/route/v1/foot/${fromLon},${fromLat};${toLon},${toLat}?overview=false`;
-      const WALK_METERS_PER_MIN = 70; // ~4,2 km/h (näher an Apple Karten)
+      const WALK_METERS_PER_MIN = 70; // ~4,2 km/h
       try {
         const resp = await fetchWithTimeout(url, 6000);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -1235,7 +1249,7 @@
       const conn = config.connections[cardIdx];
       if (!conn) return;
 
-      walkInfoByStationId.set(conn.id, { loading: true, text: "GPS wird abgefragt …" });
+      walkInfoByStationId.set(conn.id, { loading: true, text: "GPS & RMV-Koordinaten werden geprüft …" });
       renderCards(lastLoadedState.items, lastLoadedState.mode);
 
       try {
@@ -1243,12 +1257,12 @@
         const userLat = pos.coords.latitude;
         const userLon = pos.coords.longitude;
 
-        const stationCoords = await resolveStationCoords(conn);
+        const stationCoords = await resolveStationCoords(conn, true);
         if (!stationCoords) {
           const mapsQuery = encodeURIComponent(`${conn.title} Frankfurt`);
           walkInfoByStationId.set(conn.id, {
             error: true,
-            text: "Keine Koordinaten für die Haltestelle gefunden.",
+            text: "Keine verifizierten Koordinaten für die Haltestelle gefunden.",
             mapsUrl: `https://maps.apple.com/?q=${mapsQuery}`
           });
           renderCards(lastLoadedState.items, lastLoadedState.mode);
