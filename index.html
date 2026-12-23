@@ -364,7 +364,7 @@
     }
 
     label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
-    input, select {
+    input, select, textarea {
       width: 100%;
       padding: 10px 12px;
       border-radius: 11px;
@@ -372,6 +372,15 @@
       background: var(--bg);
       color: var(--text);
       font-size: 15px;
+      font-family: inherit;
+    }
+
+    textarea.io-area {
+      min-height: 110px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.4;
+      resize: vertical;
     }
 
     input[readonly], input:disabled, select:disabled {
@@ -433,6 +442,9 @@
       color: var(--muted);
       margin-top: 6px;
     }
+
+    .search-status.ok { color: #4ade80; }
+    .search-status.err { color: #fca5a5; }
 
     .search-results {
       display: flex;
@@ -552,6 +564,29 @@
           </div>
           <button class="btn" id="addConnBtn">Verbindung hinzufügen</button>
         </div>
+
+        <div class="card" style="margin-top:14px;">
+          <h2 style="font-size:16px;">Verbindungen exportieren / importieren</h2>
+          <div class="card-sub" style="margin-bottom:10px;">JSON ohne API-Key – ideal zum Übertragen zwischen iPhone und Android.</div>
+          <div class="row" style="margin-bottom:10px;">
+            <button class="btn sm" type="button" id="exportJsonBtn">JSON erzeugen</button>
+            <button class="btn sm" type="button" id="copyJsonBtn">Kopieren</button>
+            <button class="btn sm" type="button" id="downloadJsonBtn">Datei speichern</button>
+            <label class="btn sm" style="margin:0;cursor:pointer;">
+              Datei laden
+              <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+          <div class="field">
+            <label for="ioJsonTextarea">JSON-Daten (Export oder Einfügen zum Import)</label>
+            <textarea id="ioJsonTextarea" class="io-area" placeholder='{"connections":[...]}'></textarea>
+          </div>
+          <div class="row">
+            <button class="btn sm primary" type="button" id="importReplaceBtn">Import: Ersetzen</button>
+            <button class="btn sm" type="button" id="importAppendBtn">Import: Anhängen</button>
+          </div>
+          <div id="ioStatus" class="search-status">Bereit für Export oder Import.</div>
+        </div>
       </div>
 
       <div id="tab-api" class="hidden">
@@ -662,6 +697,48 @@
       config.proxyMode = FIXED_PROXY_MODE;
       config.customProxy = FIXED_WORKER_URL;
       safeStorage.set(STORAGE_KEY, JSON.stringify(config));
+    }
+
+    function setIoStatus(text, state = "") {
+      const el = document.getElementById("ioStatus");
+      el.textContent = text;
+      el.className = `search-status ${state}`.trim();
+    }
+
+    function buildExportPayload() {
+      return {
+        app: "Frankfurt Abfahrten",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        title: config.title || "Frankfurt Abfahrten",
+        connections: config.connections.map(normalizeConnection)
+      };
+    }
+
+    function parseImportedConnections(rawText) {
+      const parsed = JSON.parse(rawText);
+      const rawList = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.connections)
+          ? parsed.connections
+          : null;
+
+      if (!rawList) {
+        throw new Error("JSON muss ein Array oder ein Objekt mit 'connections' enthalten.");
+      }
+
+      const normalized = rawList
+        .map(normalizeConnection)
+        .filter(c => c.id);
+
+      if (!normalized.length) {
+        throw new Error("Keine gültigen Verbindungen mit Stations-ID (id) gefunden.");
+      }
+
+      return {
+        title: typeof parsed?.title === "string" && parsed.title.trim() ? parsed.title.trim() : "",
+        connections: normalized
+      };
     }
 
     function escapeHtml(str) {
@@ -1352,6 +1429,88 @@
         runStationSearch();
       }
     });
+
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      const jsonStr = JSON.stringify(buildExportPayload(), null, 2);
+      document.getElementById("ioJsonTextarea").value = jsonStr;
+      setIoStatus(`${config.connections.length} Verbindungen exportiert.`, "ok");
+    });
+
+    document.getElementById("copyJsonBtn").addEventListener("click", async () => {
+      const area = document.getElementById("ioJsonTextarea");
+      if (!area.value.trim()) {
+        area.value = JSON.stringify(buildExportPayload(), null, 2);
+      }
+      try {
+        await navigator.clipboard.writeText(area.value);
+        setIoStatus("JSON in die Zwischenablage kopiert.", "ok");
+      } catch (_) {
+        area.select();
+        document.execCommand("copy");
+        setIoStatus("JSON markiert/kopiert.", "ok");
+      }
+    });
+
+    document.getElementById("downloadJsonBtn").addEventListener("click", () => {
+      const jsonStr = document.getElementById("ioJsonTextarea").value.trim()
+        || JSON.stringify(buildExportPayload(), null, 2);
+      document.getElementById("ioJsonTextarea").value = jsonStr;
+      const blob = new Blob([jsonStr], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const stamp = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `rmv-verbindungen-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setIoStatus("JSON-Datei heruntergeladen.", "ok");
+    });
+
+    document.getElementById("importFileInput").addEventListener("change", async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        document.getElementById("ioJsonTextarea").value = text;
+        setIoStatus(`Datei "${file.name}" geladen. Jetzt Ersetzen oder Anhängen wählen.`, "ok");
+      } catch (err) {
+        setIoStatus(`Datei konnte nicht gelesen werden: ${err?.message || err}`, "err");
+      } finally {
+        e.target.value = "";
+      }
+    });
+
+    function applyImport(appendMode) {
+      const raw = document.getElementById("ioJsonTextarea").value.trim();
+      if (!raw) {
+        setIoStatus("Bitte zuerst JSON einfügen oder eine Datei laden.", "err");
+        return;
+      }
+      try {
+        const imported = parseImportedConnections(raw);
+        if (appendMode) {
+          config.connections = [...config.connections, ...imported.connections];
+        } else {
+          config.connections = imported.connections;
+          if (imported.title) config.title = imported.title;
+        }
+        saveConfig();
+        renderConnectionsList();
+        setIoStatus(
+          appendMode
+            ? `${imported.connections.length} Verbindungen angehängt (gesamt: ${config.connections.length}).`
+            : `${imported.connections.length} Verbindungen importiert und ersetzt.`,
+          "ok"
+        );
+      } catch (err) {
+        setIoStatus(`Import fehlgeschlagen: ${err?.message || err}`, "err");
+      }
+    }
+
+    document.getElementById("importReplaceBtn").addEventListener("click", () => applyImport(false));
+    document.getElementById("importAppendBtn").addEventListener("click", () => applyImport(true));
 
     document.getElementById("toggleKeyBtn").addEventListener("click", () => {
       const inp = document.getElementById("apiKeyInput");
