@@ -1199,6 +1199,7 @@
 
     async function fetchWalkingRoute(fromLat, fromLon, toLat, toLon) {
       const url = `https://router.project-osrm.org/route/v1/foot/${fromLon},${fromLat};${toLon},${toLat}?overview=false`;
+      const WALK_METERS_PER_MIN = 70; // ~4,2 km/h (näher an Apple Karten)
       try {
         const resp = await fetchWithTimeout(url, 6000);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -1209,10 +1210,15 @@
 
         if (Number.isFinite(meters) && meters > 0) {
           const speedKmh = Number.isFinite(seconds) && seconds > 0 ? (meters / seconds) * 3.6 : 0;
-          const minutes = (speedKmh >= 2.5 && speedKmh <= 7.5)
-            ? Math.max(1, Math.round(seconds / 60))
-            : Math.max(1, Math.round(meters / 83.3));
-          return { meters, minutes, kind: "Fußweg" };
+          const baseMinutes = (speedKmh >= 2.5 && speedKmh <= 5.8)
+            ? seconds / 60
+            : meters / WALK_METERS_PER_MIN;
+          const factor = meters > 2000 ? 1.08 : 1.0;
+          return {
+            meters,
+            minutes: Math.max(1, Math.round(baseMinutes * factor)),
+            kind: "Fußweg"
+          };
         }
       } catch (_) {}
 
@@ -1220,7 +1226,7 @@
       const estWalkMeters = airMeters * 1.25;
       return {
         meters: estWalkMeters,
-        minutes: Math.max(1, Math.round(estWalkMeters / 83.3)),
+        minutes: Math.max(1, Math.round(estWalkMeters / WALK_METERS_PER_MIN)),
         kind: "Luftlinie (Fallback)"
       };
     }
