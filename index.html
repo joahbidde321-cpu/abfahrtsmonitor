@@ -116,6 +116,30 @@
       margin-bottom: 10px;
     }
 
+    .mode-toggle {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .mode-toggle-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .mode-toggle-btn.active {
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: var(--accent);
+    }
+
     .dir-toggle {
       display: grid;
       grid-template-columns: auto 1fr 1fr;
@@ -626,6 +650,14 @@
     const FIXED_PROXY_MODE = "custom";
     const FIXED_WORKER_URL = "https://rmv-proxy.joahbidde321.workers.dev";
 
+    const TRANSPORT_LABELS = {
+      s: "S-Bahn",
+      u: "U-Bahn",
+      tram: "Tram",
+      bus: "Bus",
+      rail: "Bahn"
+    };
+
     const DEFAULT_CONNECTIONS = [
       {
         id: "3000137",
@@ -636,7 +668,8 @@
         directionFilter: "",
         dirPresetA: "",
         dirPresetB: "",
-        activeDirMode: "a"
+        activeDirMode: "a",
+        activeTransportMode: "all"
       },
       {
         id: "3000140",
@@ -647,7 +680,8 @@
         directionFilter: "",
         dirPresetA: "Dietzenbach, Rödermark",
         dirPresetB: "Wiesbaden",
-        activeDirMode: "a"
+        activeDirMode: "a",
+        activeTransportMode: "all"
       },
       {
         id: "3000010",
@@ -658,7 +692,8 @@
         directionFilter: "",
         dirPresetA: "",
         dirPresetB: "",
-        activeDirMode: "b"
+        activeDirMode: "b",
+        activeTransportMode: "all"
       },
       {
         id: "3000004",
@@ -669,7 +704,8 @@
         directionFilter: "",
         dirPresetA: "Ginnheim, Eschbach, Oberursel, Riedberg",
         dirPresetB: "",
-        activeDirMode: "a"
+        activeDirMode: "a",
+        activeTransportMode: "all"
       },
       {
         id: "3000001",
@@ -680,7 +716,8 @@
         directionFilter: "",
         dirPresetA: "Wiesbaden, Niedernhausen",
         dirPresetB: "Rödermark, Dietzenbach",
-        activeDirMode: "a"
+        activeDirMode: "a",
+        activeTransportMode: "all"
       },
       {
         id: "3001997",
@@ -691,7 +728,8 @@
         directionFilter: "",
         dirPresetA: "",
         dirPresetB: "",
-        activeDirMode: "a"
+        activeDirMode: "a",
+        activeTransportMode: "all"
       }
     ];
 
@@ -713,6 +751,8 @@
 
     function normalizeConnection(c) {
       const mode = c?.activeDirMode;
+      const tMode = String(c?.activeTransportMode || "all").toLowerCase();
+      const validTransport = ["all", "s", "u", "tram", "bus", "rail"];
       return {
         id: String(c?.id || "").trim(),
         title: String(c?.title || "Verbindung").trim(),
@@ -722,7 +762,8 @@
         directionFilter: String(c?.directionFilter || "").trim(),
         dirPresetA: String(c?.dirPresetA || "").trim(),
         dirPresetB: String(c?.dirPresetB || "").trim(),
-        activeDirMode: mode === "a" || mode === "b" ? mode : "all"
+        activeDirMode: mode === "a" || mode === "b" ? mode : "all",
+        activeTransportMode: validTransport.includes(tMode) ? tMode : "all"
       };
     }
 
@@ -1021,6 +1062,16 @@
         .replace(/\s+/g, "");
     }
 
+    function detectTransportCategory(line) {
+      const raw = String(line || "").trim().toLowerCase();
+      if (/^s\s*\d/i.test(raw)) return "s";
+      if (/^u\s*\d/i.test(raw)) return "u";
+      if (/^(tram|str)\b/i.test(raw)) return "tram";
+      if (/^(bus|sev|n)\b/i.test(raw)) return "bus";
+      if (/^(re|rb|ice|ic|ec|ece|fex|s-bahn)\b/i.test(raw)) return "rail";
+      return "bus";
+    }
+
     function filterBaseRows(rows, conn) {
       const lineFilters = parseFilterList(conn.lineFilter);
       const dirFilters = parseFilterList(conn.directionFilter);
@@ -1039,9 +1090,30 @@
       });
     }
 
-    function resolveDirectionToggle(baseRows, conn) {
+    function resolveTransportToggle(baseRows, conn) {
+      const order = ["s", "u", "tram", "bus", "rail"];
       const counts = new Map();
       for (const r of baseRows) {
+        const cat = detectTransportCategory(r.line);
+        counts.set(cat, (counts.get(cat) || 0) + 1);
+      }
+      const available = order.filter(k => (counts.get(k) || 0) > 0);
+      const enabled = available.length >= 2;
+      const activeMode = enabled && available.includes(conn.activeTransportMode)
+        ? conn.activeTransportMode
+        : "all";
+
+      return {
+        enabled,
+        available,
+        activeMode,
+        options: available.map(k => ({ key: k, label: TRANSPORT_LABELS[k] || k }))
+      };
+    }
+
+    function resolveDirectionToggle(rowsForDir, conn) {
+      const counts = new Map();
+      for (const r of rowsForDir) {
         const key = String(r.direction || "").trim();
         if (!key) continue;
         counts.set(key, (counts.get(key) || 0) + 1);
@@ -1068,20 +1140,26 @@
 
     function applyConnectionFilters(rawRows, conn) {
       const baseRows = filterBaseRows(rawRows, conn);
-      const toggle = resolveDirectionToggle(baseRows, conn);
+      const transport = resolveTransportToggle(baseRows, conn);
+
+      const transportRows = transport.activeMode !== "all"
+        ? baseRows.filter(r => detectTransportCategory(r.line) === transport.activeMode)
+        : baseRows;
+
+      const toggle = resolveDirectionToggle(transportRows, conn);
       const maxJourneys = clampJourneys(conn.maxJourneys, 6);
       const mode = toggle.enabled ? (conn.activeDirMode || "all") : "all";
 
-      let activeRows = baseRows;
+      let activeRows = transportRows;
       if (mode === "a" && toggle.filterA) {
         const tokens = parseFilterList(toggle.filterA);
-        activeRows = baseRows.filter(r => {
+        activeRows = transportRows.filter(r => {
           const d = String(r.direction || "").toLowerCase();
           return tokens.some(t => d.includes(t));
         });
       } else if (mode === "b" && toggle.filterB) {
         const tokens = parseFilterList(toggle.filterB);
-        activeRows = baseRows.filter(r => {
+        activeRows = transportRows.filter(r => {
           const d = String(r.direction || "").toLowerCase();
           return tokens.some(t => d.includes(t));
         });
@@ -1089,6 +1167,7 @@
 
       return {
         rows: activeRows.slice(0, maxJourneys),
+        transport,
         toggle,
         activeMode: mode
       };
@@ -1187,7 +1266,8 @@
         const cancelCount = rows.filter(r => r.cancelled).length;
         const filterInfo = [
           item.conn.lineFilter ? `Linien: ${item.conn.lineFilter}` : "",
-          item.conn.directionFilter ? `Ziel: ${item.conn.directionFilter}` : ""
+          item.conn.directionFilter ? `Ziel: ${item.conn.directionFilter}` : "",
+          view.transport.activeMode !== "all" ? `Art: ${TRANSPORT_LABELS[view.transport.activeMode] || view.transport.activeMode}` : ""
         ].filter(Boolean).join(", ");
 
         const summary = [
@@ -1196,6 +1276,17 @@
           cancelCount > 0 ? `${cancelCount} Ausfälle` : "",
           filterInfo ? `Filter: ${filterInfo}` : ""
         ].filter(Boolean).join(" · ");
+
+        const transportHtml = view.transport.enabled
+          ? `
+            <div class="mode-toggle" role="group" aria-label="Verkehrsmittel wählen">
+              <button type="button" class="mode-toggle-btn ${view.transport.activeMode === "all" ? "active" : ""}" data-card-idx="${idx}" data-transport-mode="all">Alle</button>
+              ${view.transport.options.map(opt => `
+                <button type="button" class="mode-toggle-btn ${view.transport.activeMode === opt.key ? "active" : ""}" data-card-idx="${idx}" data-transport-mode="${escapeHtml(opt.key)}">${escapeHtml(opt.label)}</button>
+              `).join("")}
+            </div>
+          `
+          : "";
 
         const toggleHtml = view.toggle.enabled
           ? `
@@ -1243,6 +1334,7 @@
           <section class="card">
             <h2>${escapeHtml(item.conn.title)}</h2>
             <div class="card-sub">${escapeHtml(summary)}</div>
+            ${transportHtml}
             ${toggleHtml}
             ${errHtml}
             <table>
@@ -1259,6 +1351,18 @@
           </section>
         `;
       }).join("");
+
+      area.querySelectorAll("[data-transport-mode]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const cardIdx = Number(btn.getAttribute("data-card-idx"));
+          const nextMode = btn.getAttribute("data-transport-mode");
+          if (!config.connections[cardIdx]) return;
+          config.connections[cardIdx].activeTransportMode = nextMode;
+          config.connections[cardIdx].activeDirMode = "all";
+          saveConfig();
+          renderCards(lastLoadedState.items, lastLoadedState.mode);
+        });
+      });
 
       area.querySelectorAll("[data-dir-mode]").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -1594,7 +1698,7 @@
       const dirPresetA = document.getElementById("connDirA").value.trim();
       const dirPresetB = document.getElementById("connDirB").value.trim();
       if (!title || !id) return;
-      config.connections.push({ id, title, subtitle, maxJourneys, lineFilter, directionFilter, dirPresetA, dirPresetB, activeDirMode: "all" });
+      config.connections.push({ id, title, subtitle, maxJourneys, lineFilter, directionFilter, dirPresetA, dirPresetB, activeDirMode: "all", activeTransportMode: "all" });
       saveConfig();
       document.getElementById("connTitle").value = "";
       document.getElementById("connSubtitle").value = "";
