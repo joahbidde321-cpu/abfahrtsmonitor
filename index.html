@@ -82,21 +82,29 @@
     .status-strip {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 6px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
       margin-bottom: 8px;
+      padding-bottom: 2px;
     }
+
+    .status-strip::-webkit-scrollbar { display: none; }
 
     .badge {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
+      gap: 5px;
+      padding: 5px 10px;
       border-radius: 999px;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 800;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .badge.demo { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
@@ -107,15 +115,16 @@
     .market-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
+      gap: 5px;
+      padding: 5px 10px;
       border-radius: 999px;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
       color: var(--text);
       background: var(--surface);
       border: 1px solid var(--border);
       white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .weather-pill.muted,
@@ -759,9 +768,9 @@
     const WEATHER_TTL_MS = 15 * 60 * 1000;
     const FRANKFURT_WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=50.1109&longitude=8.6821&current=temperature_2m,weather_code,is_day&timezone=Europe%2FBerlin";
 
-    const SP500_CACHE_KEY = "sp500_cache_v1";
+    const SP500_CACHE_KEY = "sp500_cache_v2";
     const SP500_TTL_MS = 15 * 60 * 1000;
-    const SP500_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=5d&interval=1d";
+    const SP500_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=1d&interval=1m&includePrePost=false";
 
     const LONG_PRESS_MS = 550;
 
@@ -890,26 +899,26 @@
     function renderSp500Pill(data) {
       const el = document.getElementById("sp500Badge");
       if (!el) return;
-      if (!data || !Number.isFinite(Number(data.price))) {
+      if (!data || !Number.isFinite(Number(data.pct))) {
         el.className = "market-pill muted";
         el.textContent = "📈 S&P 500 --";
         return;
       }
 
-      const price = Number(data.price);
       const pct = Number(data.pct);
-      const hasPct = Number.isFinite(pct);
-      const sign = hasPct && pct > 0 ? "+" : "";
-      const cls = !hasPct || pct === 0 ? "flat" : (pct > 0 ? "up" : "down");
-      const priceText = price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const pctText = hasPct ? `${sign}${pct.toFixed(2)}%` : "--";
+      const sign = pct > 0 ? "+" : "";
+      const cls = pct === 0 ? "flat" : (pct > 0 ? "up" : "down");
+      const pctText = `${sign}${pct.toFixed(2).replace(".", ",")}%`;
+      const priceText = Number.isFinite(Number(data.price))
+        ? Number(data.price).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : "";
       const updated = data.fetchedAt
         ? new Date(data.fetchedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
         : "";
 
       el.className = "market-pill";
-      el.title = `S&P 500: ${priceText} (${pctText})${updated ? ` · Stand ${updated}` : ""}`;
-      el.innerHTML = `<span>S&amp;P 500</span><span>${escapeHtml(priceText)}</span><span class="market-chg ${cls}">${escapeHtml(pctText)}</span>`;
+      el.title = `S&P 500${priceText ? `: ${priceText}` : ""} (${pctText})${updated ? ` · Stand ${updated}` : ""}`;
+      el.innerHTML = `<span>S&amp;P 500</span><span class="market-chg ${cls}">${escapeHtml(pctText)}</span>`;
     }
 
     async function loadSp500(force = false) {
@@ -919,7 +928,7 @@
         if (raw) cached = JSON.parse(raw);
       } catch (_) {}
 
-      if (cached) {
+      if (cached && Number.isFinite(Number(cached.pct))) {
         renderSp500Pill(cached);
         const age = Date.now() - Number(cached.fetchedAt || 0);
         if (!force && age < SP500_TTL_MS) return;
@@ -932,14 +941,15 @@
         const json = await resp.json();
         const meta = json?.chart?.result?.[0]?.meta;
         const price = Number(meta?.regularMarketPrice);
-        const prevClose = Number(meta?.chartPreviousClose ?? meta?.previousClose);
-        if (!Number.isFinite(price)) return;
+        const prevClose = Number(meta?.previousClose ?? meta?.chartPreviousClose);
 
-        const pct = Number.isFinite(prevClose) && prevClose !== 0
-          ? ((price - prevClose) / prevClose) * 100
-          : NaN;
+        let pct = Number(meta?.regularMarketChangePercent);
+        if (!Number.isFinite(pct) && Number.isFinite(price) && Number.isFinite(prevClose) && prevClose !== 0) {
+          pct = ((price - prevClose) / prevClose) * 100;
+        }
+        if (!Number.isFinite(pct)) return;
 
-        const payload = { price, pct, fetchedAt: Date.now() };
+        const payload = { price: Number.isFinite(price) ? price : null, pct, fetchedAt: Date.now() };
         safeStorage.set(SP500_CACHE_KEY, JSON.stringify(payload));
         renderSp500Pill(payload);
       } catch (_) {}
@@ -1193,7 +1203,6 @@
       }
     }
 
-    // --- GPS & Fußweg-Berechnung (mit Neuprüfung & strenger RMV-Filterung) ---
     function haversineMeters(lat1, lon1, lat2, lon2) {
       const R = 6371000;
       const toRad = d => (d * Math.PI) / 180;
@@ -1281,7 +1290,7 @@
 
     async function fetchWalkingRoute(fromLat, fromLon, toLat, toLon) {
       const url = `https://router.project-osrm.org/route/v1/foot/${fromLon},${fromLat};${toLon},${toLat}?overview=false`;
-      const WALK_METERS_PER_MIN = 70; // ~4,2 km/h
+      const WALK_METERS_PER_MIN = 70;
       try {
         const resp = await fetchWithTimeout(url, 6000);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -1354,7 +1363,6 @@
       renderCards(lastLoadedState.items, lastLoadedState.mode);
     }
 
-    // --- Fahrplan-Logik ---
     function getDemoRows() {
       const now = Date.now();
       const samples = [
