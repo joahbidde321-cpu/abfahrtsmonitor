@@ -809,6 +809,17 @@
     const walkInfoByStationId = new Map();
     const suppressedClickCards = new Set();
 
+    function isValidCoordPair(lat, lon) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
+      if (Math.abs(lat) < 0.0001 && Math.abs(lon) < 0.0001) return false;
+      return Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+    }
+
+    function parseCoord(val) {
+      if (val === null || val === undefined || val === "") return NaN;
+      return Number(val);
+    }
+
     function mapWeatherCode(code, isDay = 1) {
       const c = Number(code);
       if (c === 0) return { icon: isDay ? "☀️" : "🌙", label: "Klar" };
@@ -880,13 +891,17 @@
     }
 
     function normalizeConnection(c) {
+      const id = String(c?.id || "").trim();
       const mode = c?.activeDirMode;
       const tMode = String(c?.activeTransportMode || "all").toLowerCase();
       const validTransport = ["all", "s", "u", "tram", "bus", "rail"];
-      const lat = Number(c?.lat);
-      const lon = Number(c?.lon);
+      const lat = parseCoord(c?.lat);
+      const lon = parseCoord(c?.lon);
+      const hasValidCoords = isValidCoordPair(lat, lon);
+      const fallback = FALLBACK_COORDS[id];
+
       return {
-        id: String(c?.id || "").trim(),
+        id,
         title: String(c?.title || "Verbindung").trim(),
         subtitle: String(c?.subtitle || "").trim(),
         maxJourneys: clampJourneys(c?.maxJourneys, 6),
@@ -897,8 +912,8 @@
         activeDirMode: mode === "a" || mode === "b" ? mode : "all",
         activeTransportMode: validTransport.includes(tMode) ? tMode : "all",
         collapsed: typeof c?.collapsed === "boolean" ? c.collapsed : true,
-        lat: Number.isFinite(lat) ? lat : null,
-        lon: Number.isFinite(lon) ? lon : null
+        lat: hasValidCoords ? lat : (fallback ? fallback.lat : null),
+        lon: hasValidCoords ? lon : (fallback ? fallback.lon : null)
       };
     }
 
@@ -932,6 +947,7 @@
     }
 
     let config = loadConfig();
+    saveConfig();
     let lastLoadedState = { items: [], mode: "demo" };
 
     function saveConfig() {
@@ -1030,8 +1046,8 @@
         const extId = String(stop.extId || stop.id || "").trim();
         if (!extId) continue;
 
-        const lat = Number(stop.lat ?? stop.y);
-        const lon = Number(stop.lon ?? stop.x);
+        const lat = parseCoord(stop.lat ?? stop.y);
+        const lon = parseCoord(stop.lon ?? stop.x);
 
         const products = Array.isArray(stop.products)
           ? stop.products
@@ -1048,8 +1064,8 @@
         hits.push({
           extId,
           name: String(stop.name).trim(),
-          lat: Number.isFinite(lat) ? lat : null,
-          lon: Number.isFinite(lon) ? lon : null,
+          lat: isValidCoordPair(lat, lon) ? lat : null,
+          lon: isValidCoordPair(lat, lon) ? lon : null,
           subtitle: lineNames.slice(0, 6).join(", "),
           lineFilterHint: lineNames.slice(0, 6).join(", ")
         });
@@ -1148,7 +1164,7 @@
     }
 
     async function resolveStationCoords(conn) {
-      if (Number.isFinite(conn.lat) && Number.isFinite(conn.lon)) {
+      if (isValidCoordPair(conn.lat, conn.lon)) {
         return { lat: conn.lat, lon: conn.lon, source: "gespeichert" };
       }
 
@@ -1158,8 +1174,8 @@
           if (resp.ok) {
             const json = await resp.json();
             const hits = parseLocationHits(json);
-            const match = hits.find(h => h.extId === conn.id && Number.isFinite(h.lat) && Number.isFinite(h.lon))
-              || hits.find(h => Number.isFinite(h.lat) && Number.isFinite(h.lon));
+            const match = hits.find(h => h.extId === conn.id && isValidCoordPair(h.lat, h.lon))
+              || hits.find(h => isValidCoordPair(h.lat, h.lon));
             if (match) {
               conn.lat = match.lat;
               conn.lon = match.lon;
@@ -1171,7 +1187,10 @@
       }
 
       const fb = FALLBACK_COORDS[conn.id];
-      if (fb) {
+      if (fb && isValidCoordPair(fb.lat, fb.lon)) {
+        conn.lat = fb.lat;
+        conn.lon = fb.lon;
+        saveConfig();
         return { lat: fb.lat, lon: fb.lon, source: "Fallback" };
       }
 
@@ -1788,8 +1807,10 @@
       const subtitle = document.getElementById("connSubtitle").value.trim();
       const id = document.getElementById("connId").value.trim();
       if (!title || !id) return;
-      const lat = Number(titleEl.dataset.lat);
-      const lon = Number(titleEl.dataset.lon);
+      const lat = parseCoord(titleEl.dataset.lat);
+      const lon = parseCoord(titleEl.dataset.lon);
+      const valid = isValidCoordPair(lat, lon);
+      const fallback = FALLBACK_COORDS[id];
       config.connections.push({
         id, title, subtitle,
         maxJourneys: clampJourneys(document.getElementById("connMax").value, 6),
@@ -1798,8 +1819,8 @@
         dirPresetA: document.getElementById("connDirA").value.trim(),
         dirPresetB: document.getElementById("connDirB").value.trim(),
         activeDirMode: "all", activeTransportMode: "all", collapsed: true,
-        lat: Number.isFinite(lat) ? lat : null,
-        lon: Number.isFinite(lon) ? lon : null
+        lat: valid ? lat : (fallback ? fallback.lat : null),
+        lon: valid ? lon : (fallback ? fallback.lon : null)
       });
       saveConfig();
       titleEl.value = ""; titleEl.dataset.lat = ""; titleEl.dataset.lon = "";
