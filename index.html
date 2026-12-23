@@ -1816,11 +1816,11 @@
         const cardIdx = Number(btn.getAttribute("data-toggle-card"));
         const cardEl = btn.closest("[data-card-section]");
         const wrapEl = btn.closest("[data-swipe-wrap]");
+
         let timer = null;
         let longPressFired = false;
         let swipeActive = false;
         let swipeCommitted = false;
-        let pointerId = null;
         let startX = 0;
         let startY = 0;
         let deltaX = 0;
@@ -1840,14 +1840,12 @@
           wrapEl?.classList.remove("swiping", "swipe-ready");
         };
 
-        btn.addEventListener("pointerdown", e => {
-          if (e.button && e.button !== 0) return;
+        const onStart = (x, y) => {
           longPressFired = false;
           swipeActive = false;
           swipeCommitted = false;
-          pointerId = e.pointerId;
-          startX = e.clientX;
-          startY = e.clientY;
+          startX = x;
+          startY = y;
           deltaX = 0;
           cardEl?.classList.add("long-pressing");
           timer = setTimeout(() => {
@@ -1856,32 +1854,30 @@
             cardEl?.classList.remove("long-pressing");
             triggerWalkingCheck(cardIdx);
           }, LONG_PRESS_MS);
-        });
+        };
 
-        btn.addEventListener("pointermove", e => {
-          if (pointerId !== null && e.pointerId !== pointerId) return;
-          const dx = e.clientX - startX;
-          const dy = e.clientY - startY;
+        const onMove = (x, y, e) => {
+          const dx = x - startX;
+          const dy = y - startY;
 
           if (!swipeActive) {
             if (Math.hypot(dx, dy) > 12) clearTimer();
-            if (dx > 16 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+            if (dx > 14 && Math.abs(dx) > Math.abs(dy) * 1.25) {
               swipeActive = true;
               cardEl?.classList.add("dragging");
               wrapEl?.classList.add("swiping");
-              try { btn.setPointerCapture(e.pointerId); } catch (_) {}
             }
           }
 
           if (swipeActive && cardEl) {
+            if (e && e.cancelable) e.preventDefault();
             deltaX = Math.max(0, Math.min(140, dx));
             cardEl.style.transform = `translateX(${deltaX}px)`;
             wrapEl?.classList.toggle("swipe-ready", deltaX >= SWIPE_TRIGGER_PX);
           }
-        });
+        };
 
-        const finishPointer = e => {
-          if (pointerId !== null && e.pointerId !== pointerId) return;
+        const onEnd = () => {
           clearTimer();
           const shouldTriggerAlarm = swipeActive && deltaX >= SWIPE_TRIGGER_PX;
           if (swipeActive) {
@@ -1889,19 +1885,39 @@
             swipeCommitted = shouldTriggerAlarm;
           }
           resetSwipeVisuals();
-          pointerId = null;
-
           if (shouldTriggerAlarm) {
             triggerShortcutAlarm(cardIdx);
           }
         };
 
-        btn.addEventListener("pointerup", finishPointer);
-        btn.addEventListener("pointercancel", e => {
-          clearTimer();
-          resetSwipeVisuals();
-          pointerId = null;
+        btn.addEventListener("touchstart", e => {
+          const t = e.touches?.[0];
+          if (!t) return;
+          onStart(t.clientX, t.clientY);
+        }, { passive: true });
+
+        btn.addEventListener("touchmove", e => {
+          const t = e.touches?.[0];
+          if (!t) return;
+          onMove(t.clientX, t.clientY, e);
+        }, { passive: false });
+
+        btn.addEventListener("touchend", onEnd, { passive: true });
+        btn.addEventListener("touchcancel", () => { clearTimer(); resetSwipeVisuals(); }, { passive: true });
+
+        btn.addEventListener("mousedown", e => {
+          if (e.button !== 0) return;
+          onStart(e.clientX, e.clientY);
+          const handleMove = ev => onMove(ev.clientX, ev.clientY, null);
+          const handleUp = () => {
+            window.removeEventListener("mousemove", handleMove);
+            window.removeEventListener("mouseup", handleUp);
+            onEnd();
+          };
+          window.addEventListener("mousemove", handleMove);
+          window.addEventListener("mouseup", handleUp);
         });
+
         btn.addEventListener("contextmenu", e => e.preventDefault());
 
         btn.addEventListener("click", () => {
