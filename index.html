@@ -566,6 +566,7 @@
     .tab-btn.active { background: var(--surface-2); color: var(--text); border-color: var(--accent); }
 
     .field { margin-bottom: 12px; }
+    .field-hint { font-size: 12px; color: var(--muted); margin-top: 5px; }
     .checkbox-row {
       display: flex;
       align-items: center;
@@ -815,6 +816,12 @@
         </div>
 
         <div class="field">
+          <label for="alarmLeadInput">Swipe-Alarm Vorlaufzeit (Minuten vor Abfahrt)</label>
+          <input id="alarmLeadInput" type="number" min="1" max="30" step="1" value="5" />
+          <div class="field-hint">Standard: 5 Minuten. Legt beim Swipe nach rechts den Wecker über „RMV Alarm“ entsprechend früher.</div>
+        </div>
+
+        <div class="field">
           <label>Zusatzanzeigen</label>
           <label class="checkbox-row" for="showWeatherCheckbox">
             <input id="showWeatherCheckbox" type="checkbox" checked />
@@ -860,7 +867,9 @@
 
     const LONG_PRESS_MS = 550;
     const SWIPE_TRIGGER_PX = 85;
-    const ALARM_LEAD_MINUTES = 5;
+    const DEFAULT_ALARM_LEAD_MINUTES = 5;
+    const MIN_ALARM_LEAD_MINUTES = 1;
+    const MAX_ALARM_LEAD_MINUTES = 30;
     const SHORTCUT_NAME = "RMV Alarm";
 
     const MAX_DISPLAY_JOURNEYS = 100;
@@ -906,6 +915,16 @@
     const walkInfoByStationId = new Map();
     const alarmInfoByStationId = new Map();
     const suppressedClickCards = new Set();
+
+    function clampAlarmLead(val, fallback = DEFAULT_ALARM_LEAD_MINUTES) {
+      const parsed = Number(val);
+      if (!Number.isFinite(parsed)) return fallback;
+      return Math.min(MAX_ALARM_LEAD_MINUTES, Math.max(MIN_ALARM_LEAD_MINUTES, Math.round(parsed)));
+    }
+
+    function getAlarmLeadMinutes() {
+      return clampAlarmLead(config?.alarmLeadMinutes, DEFAULT_ALARM_LEAD_MINUTES);
+    }
 
     function parseCoord(val) {
       if (val === null || val === undefined || val === "") return NaN;
@@ -1107,6 +1126,7 @@
       const base = {
         title: "Frankfurt Abfahrten",
         apiKey: "",
+        alarmLeadMinutes: DEFAULT_ALARM_LEAD_MINUTES,
         showWeather: true,
         showSp500: true,
         proxyMode: FIXED_PROXY_MODE,
@@ -1125,6 +1145,7 @@
           ...base,
           ...parsed,
           title: typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim() : base.title,
+          alarmLeadMinutes: clampAlarmLead(parsed.alarmLeadMinutes, DEFAULT_ALARM_LEAD_MINUTES),
           showWeather: typeof parsed.showWeather === "boolean" ? parsed.showWeather : true,
           showSp500: typeof parsed.showSp500 === "boolean" ? parsed.showSp500 : true,
           proxyMode: FIXED_PROXY_MODE,
@@ -1141,6 +1162,7 @@
     let lastLoadedState = { items: [], mode: "demo" };
 
     function saveConfig() {
+      config.alarmLeadMinutes = clampAlarmLead(config.alarmLeadMinutes, DEFAULT_ALARM_LEAD_MINUTES);
       config.proxyMode = FIXED_PROXY_MODE;
       config.customProxy = FIXED_WORKER_URL;
       safeStorage.set(STORAGE_KEY, JSON.stringify(config));
@@ -1491,6 +1513,7 @@
       const item = lastLoadedState.items[cardIdx];
       if (!item) return;
 
+      const leadMin = getAlarmLeadMinutes();
       const view = applyConnectionFilters(item.rawRows, item.conn);
       const next = view.rows.find(r => !r.cancelled) || view.rows[0];
       if (!next) {
@@ -1503,16 +1526,16 @@
       }
 
       const depMin = Number(next.min);
-      if (!Number.isFinite(depMin) || depMin <= ALARM_LEAD_MINUTES) {
+      if (!Number.isFinite(depMin) || depMin <= leadMin) {
         alarmInfoByStationId.set(item.conn.id, {
           error: true,
-          text: `${next.line} fährt schon in ${Math.max(0, depMin)} min (${next.time}) – kein 5-Min-Vorab-Wecker nötig.`
+          text: `${next.line} fährt schon in ${Math.max(0, depMin)} min (${next.time}) – kein ${leadMin}-Min-Vorab-Wecker nötig.`
         });
         renderCards(lastLoadedState.items, lastLoadedState.mode);
         return;
       }
 
-      const alarmInMin = depMin - ALARM_LEAD_MINUTES;
+      const alarmInMin = depMin - leadMin;
       const targetTime = new Date(Date.now() + alarmInMin * 60000).toLocaleTimeString("de-DE", {
         hour: "2-digit",
         minute: "2-digit"
@@ -1708,10 +1731,11 @@
     }
 
     function getSwipeHintText(rows) {
+      const leadMin = getAlarmLeadMinutes();
       const next = rows.find(r => !r.cancelled) || rows[0];
       if (!next) return "⏰ Keine Abfahrt für Alarm";
-      if (next.min <= ALARM_LEAD_MINUTES) return `⏰ Fährt schon in ${next.min} min`;
-      return `⏰ Wecker in ${next.min - ALARM_LEAD_MINUTES} min (5 min vorher)`;
+      if (next.min <= leadMin) return `⏰ Fährt schon in ${next.min} min`;
+      return `⏰ Wecker in ${next.min - leadMin} min (${leadMin} min vorher)`;
     }
 
     function renderCards(items, mode) {
@@ -1966,8 +1990,9 @@
     }
 
     async function loadAll(forceAux = false) {
+      const leadMin = getAlarmLeadMinutes();
       document.getElementById("appTitle").textContent = config.title || "Frankfurt Abfahrten";
-      document.getElementById("metaLine").textContent = `Stand: ${new Date().toLocaleString("de-DE")} · Swipe rechts: 5-Min-Alarm · Gedrückt halten: GPS-Fußweg`;
+      document.getElementById("metaLine").textContent = `Stand: ${new Date().toLocaleString("de-DE")} · Swipe rechts: ${leadMin}-Min-Alarm · Gedrückt halten: GPS-Fußweg`;
       syncAuxVisibility();
       loadWeather(forceAux);
       loadSp500(forceAux);
@@ -2079,6 +2104,7 @@
 
     function openSettings(tab = "connections") {
       document.getElementById("apiKeyInput").value = config.apiKey || "";
+      document.getElementById("alarmLeadInput").value = String(getAlarmLeadMinutes());
       document.getElementById("showWeatherCheckbox").checked = config.showWeather !== false;
       document.getElementById("showSp500Checkbox").checked = config.showSp500 !== false;
       document.getElementById("proxyModeSelect").value = FIXED_PROXY_MODE;
@@ -2185,20 +2211,25 @@
       renderConnectionsList();
     });
 
-    document.getElementById("saveApiBtn").addEventListener("click", () => {
+    function persistApiTabSettings() {
+      const leadInput = document.getElementById("alarmLeadInput");
+      const leadMin = clampAlarmLead(leadInput.value, DEFAULT_ALARM_LEAD_MINUTES);
+      leadInput.value = String(leadMin);
       config.apiKey = document.getElementById("apiKeyInput").value.trim();
+      config.alarmLeadMinutes = leadMin;
       config.showWeather = document.getElementById("showWeatherCheckbox").checked;
       config.showSp500 = document.getElementById("showSp500Checkbox").checked;
       saveConfig();
+    }
+
+    document.getElementById("saveApiBtn").addEventListener("click", () => {
+      persistApiTabSettings();
       document.getElementById("settingsModal").classList.remove("open");
       loadAll(false);
     });
 
     document.getElementById("testApiBtn").addEventListener("click", async () => {
-      config.apiKey = document.getElementById("apiKeyInput").value.trim();
-      config.showWeather = document.getElementById("showWeatherCheckbox").checked;
-      config.showSp500 = document.getElementById("showSp500Checkbox").checked;
-      saveConfig();
+      persistApiTabSettings();
       const diag = document.getElementById("diagBox");
       diag.classList.remove("hidden"); diag.textContent = "Teste Verbindung …";
       try {
