@@ -103,7 +103,8 @@
     .badge.live { background: rgba(22, 163, 74, 0.18); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.38); }
     .badge.err  { background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
 
-    .weather-pill {
+    .weather-pill,
+    .market-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -117,8 +118,13 @@
       white-space: nowrap;
     }
 
-    .weather-pill.muted { color: var(--muted); }
+    .weather-pill.muted,
+    .market-pill.muted { color: var(--muted); }
     .weather-desc { color: var(--muted); font-weight: 600; }
+
+    .market-chg.up { color: #4ade80; font-weight: 800; }
+    .market-chg.down { color: #f87171; font-weight: 800; }
+    .market-chg.flat { color: var(--muted); font-weight: 700; }
 
     .meta {
       color: var(--muted);
@@ -615,11 +621,12 @@
     <div class="status-strip">
       <div id="statusBadge" class="badge demo">● Demo-Modus</div>
       <div id="weatherBadge" class="weather-pill muted" title="Wetter Frankfurt am Main (Open-Meteo)">🌤 -- °C</div>
+      <div id="sp500Badge" class="market-pill muted" title="S&P 500 (^GSPC)">📈 S&amp;P 500 --</div>
     </div>
     <div id="metaLine" class="meta">Wird initialisiert … · Tipp: Karte gedrückt halten für GPS-Fußweg</div>
     <div id="bannerArea"></div>
     <div id="cardsArea"></div>
-    <div class="footer-note">Fahrplandaten: RMV Open Data · Wetter: Open-Meteo · Fußweg: OSRM / Haversine</div>
+    <div class="footer-note">Fahrplandaten: RMV Open Data · Wetter: Open-Meteo · Markt: S&amp;P 500 · Fußweg: OSRM / Haversine</div>
   </div>
 
   <div class="modal-backdrop" id="settingsModal">
@@ -751,6 +758,11 @@
     const WEATHER_CACHE_KEY = "ffm_weather_cache_v1";
     const WEATHER_TTL_MS = 15 * 60 * 1000;
     const FRANKFURT_WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=50.1109&longitude=8.6821&current=temperature_2m,weather_code,is_day&timezone=Europe%2FBerlin";
+
+    const SP500_CACHE_KEY = "sp500_cache_v1";
+    const SP500_TTL_MS = 15 * 60 * 1000;
+    const SP500_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=5d&interval=1d";
+
     const LONG_PRESS_MS = 550;
 
     const MAX_DISPLAY_JOURNEYS = 100;
@@ -872,6 +884,64 @@
         };
         safeStorage.set(WEATHER_CACHE_KEY, JSON.stringify(payload));
         renderWeatherPill(payload);
+      } catch (_) {}
+    }
+
+    function renderSp500Pill(data) {
+      const el = document.getElementById("sp500Badge");
+      if (!el) return;
+      if (!data || !Number.isFinite(Number(data.price))) {
+        el.className = "market-pill muted";
+        el.textContent = "📈 S&P 500 --";
+        return;
+      }
+
+      const price = Number(data.price);
+      const pct = Number(data.pct);
+      const hasPct = Number.isFinite(pct);
+      const sign = hasPct && pct > 0 ? "+" : "";
+      const cls = !hasPct || pct === 0 ? "flat" : (pct > 0 ? "up" : "down");
+      const priceText = price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const pctText = hasPct ? `${sign}${pct.toFixed(2)}%` : "--";
+      const updated = data.fetchedAt
+        ? new Date(data.fetchedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
+        : "";
+
+      el.className = "market-pill";
+      el.title = `S&P 500: ${priceText} (${pctText})${updated ? ` · Stand ${updated}` : ""}`;
+      el.innerHTML = `<span>S&amp;P 500</span><span>${escapeHtml(priceText)}</span><span class="market-chg ${cls}">${escapeHtml(pctText)}</span>`;
+    }
+
+    async function loadSp500(force = false) {
+      let cached = null;
+      try {
+        const raw = safeStorage.get(SP500_CACHE_KEY);
+        if (raw) cached = JSON.parse(raw);
+      } catch (_) {}
+
+      if (cached) {
+        renderSp500Pill(cached);
+        const age = Date.now() - Number(cached.fetchedAt || 0);
+        if (!force && age < SP500_TTL_MS) return;
+        if (force && age < 2 * 60 * 1000) return;
+      }
+
+      try {
+        const resp = await fetchWithTimeout(buildRequestUrl(SP500_CHART_URL), 7000);
+        if (!resp.ok) return;
+        const json = await resp.json();
+        const meta = json?.chart?.result?.[0]?.meta;
+        const price = Number(meta?.regularMarketPrice);
+        const prevClose = Number(meta?.chartPreviousClose ?? meta?.previousClose);
+        if (!Number.isFinite(price)) return;
+
+        const pct = Number.isFinite(prevClose) && prevClose !== 0
+          ? ((price - prevClose) / prevClose) * 100
+          : NaN;
+
+        const payload = { price, pct, fetchedAt: Date.now() };
+        safeStorage.set(SP500_CACHE_KEY, JSON.stringify(payload));
+        renderSp500Pill(payload);
       } catch (_) {}
     }
 
@@ -1159,11 +1229,9 @@
       const validHits = hits.filter(h => isValidCoordPair(h.lat, h.lon));
       if (!validHits.length) return null;
 
-      // 1. Exakter extId-Treffer (mit oder ohne führende Nullen)
       const exactId = validHits.find(h => normalizeExtId(h.extId) === targetId);
       if (exactId) return exactId;
 
-      // 2. Kein beliebiger Treffer ohne ID-Match, um falsche Haltestellen/POIs zu ignorieren
       return null;
     }
 
@@ -1633,10 +1701,11 @@
       area.innerHTML = html ? `<div class="banner">${html}</div>` : "";
     }
 
-    async function loadAll(forceWeather = false) {
+    async function loadAll(forceAux = false) {
       document.getElementById("appTitle").textContent = config.title || "Frankfurt Abfahrten";
       document.getElementById("metaLine").textContent = `Stand: ${new Date().toLocaleString("de-DE")} · Tipp: Karte gedrückt halten für GPS-Fußweg`;
-      loadWeather(forceWeather);
+      loadWeather(forceAux);
+      loadSp500(forceAux);
 
       const hasKey = Boolean(config.apiKey && config.apiKey.trim());
       if (!hasKey) {
