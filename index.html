@@ -374,6 +374,12 @@
       font-size: 15px;
     }
 
+    input[readonly], input:disabled, select:disabled {
+      color: var(--muted);
+      opacity: 0.85;
+      cursor: not-allowed;
+    }
+
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .diag {
       margin-top: 12px;
@@ -558,17 +564,15 @@
         </div>
 
         <div class="field">
-          <label for="proxyModeSelect">Proxy-Modus</label>
-          <select id="proxyModeSelect">
-            <option value="custom">Eigener Proxy (Cloudflare Worker – empfohlen)</option>
-            <option value="direct">Direkt (ohne Proxy)</option>
-            <option value="allorigins">AllOrigins Raw Proxy (Fallback)</option>
+          <label for="proxyModeSelect">Proxy-Modus (fest hinterlegt)</label>
+          <select id="proxyModeSelect" disabled>
+            <option value="custom" selected>Eigener Proxy (Cloudflare Worker)</option>
           </select>
         </div>
 
-        <div class="field" id="customProxyField">
-          <label for="customProxyInput">Eigene Worker-URL (ohne ?url=)</label>
-          <input id="customProxyInput" placeholder="https://rmv-proxy.dein-name.workers.dev" />
+        <div class="field">
+          <label for="customProxyInput">Worker-URL (fest hinterlegt)</label>
+          <input id="customProxyInput" value="https://rmv-proxy.joahbidde321.workers.dev" readonly />
         </div>
 
         <div class="row">
@@ -584,6 +588,8 @@
   <script>
     const STORAGE_KEY = "rmv_monitor_config_v2";
     const MAX_DISPLAY_JOURNEYS = 100;
+    const FIXED_PROXY_MODE = "custom";
+    const FIXED_WORKER_URL = "https://rmv-proxy.joahbidde321.workers.dev";
 
     const DEFAULT_CONNECTIONS = [
       { id: "3000001", title: "U-Bahn – Willy-Brandt-Platz", subtitle: "U1, U2, U3, U8", maxJourneys: 6, lineFilter: "", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "all" },
@@ -626,8 +632,8 @@
       const base = {
         title: "Frankfurt Abfahrten",
         apiKey: "",
-        proxyMode: "custom",
-        customProxy: "",
+        proxyMode: FIXED_PROXY_MODE,
+        customProxy: FIXED_WORKER_URL,
         connections: DEFAULT_CONNECTIONS
       };
       try {
@@ -640,6 +646,8 @@
         return {
           ...base,
           ...parsed,
+          proxyMode: FIXED_PROXY_MODE,
+          customProxy: FIXED_WORKER_URL,
           connections: list.length ? list : DEFAULT_CONNECTIONS
         };
       } catch (_) {
@@ -651,6 +659,8 @@
     let lastLoadedState = { items: [], mode: "demo" };
 
     function saveConfig() {
+      config.proxyMode = FIXED_PROXY_MODE;
+      config.customProxy = FIXED_WORKER_URL;
       safeStorage.set(STORAGE_KEY, JSON.stringify(config));
     }
 
@@ -686,13 +696,7 @@
     }
 
     function buildRequestUrl(targetUrl) {
-      const mode = config.proxyMode;
-      if (mode === "direct") return targetUrl;
-      if (mode === "allorigins") {
-        return `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`;
-      }
-      const base = (config.customProxy || "").trim().replace(/\/+$/, "");
-      if (!base) return targetUrl;
+      const base = FIXED_WORKER_URL.replace(/\/+$/, "");
       return `${base}/?url=${encodeURIComponent(targetUrl)}`;
     }
 
@@ -796,10 +800,6 @@
       }
       if (!config.apiKey || !config.apiKey.trim()) {
         statusEl.textContent = "Kein RMV API-Key hinterlegt (unter RMV API & System eintragen).";
-        return;
-      }
-      if (config.proxyMode === "custom" && !(config.customProxy || "").trim()) {
-        statusEl.textContent = "Keine Worker-URL hinterlegt (unter RMV API & System eintragen).";
         return;
       }
 
@@ -1151,7 +1151,7 @@
         setBadge("demo", "Demo-Modus");
         setBanner(`
           <div class="banner-title">Demo-Modus aktiv</div>
-          <div>Hinterlege deinen RMV API-Key und deinen Worker-Proxy in den Einstellungen.</div>
+          <div>Hinterlege deinen RMV API-Key in den Einstellungen.</div>
           <a href="#" class="banner-link" id="openApiFromBanner">RMV API-Key jetzt eintragen →</a>
         `);
         document.getElementById("openApiFromBanner")?.addEventListener("click", e => {
@@ -1162,17 +1162,6 @@
           conn,
           rawRows: getDemoRows(),
           error: ""
-        })), "demo");
-        return;
-      }
-
-      if (config.proxyMode === "custom" && !(config.customProxy || "").trim()) {
-        setBadge("err", "Proxy fehlt");
-        setBanner(`<div class="banner-title">Eigener Proxy nicht gesetzt</div><div>Trage deine Cloudflare-Worker-URL unter <strong>RMV API & System</strong> ein.</div>`);
-        renderCards(config.connections.map(conn => ({
-          conn,
-          rawRows: getDemoRows(),
-          error: "Worker-URL fehlt"
         })), "demo");
         return;
       }
@@ -1210,7 +1199,7 @@
         setBanner("");
       } else {
         setBadge("err", "API-Fehler");
-        setBanner(`<div class="banner-title">RMV API Abruf teilweise oder ganz fehlgeschlagen</div><div>Prüfe Proxy-URL, Stations-IDs und API-Key in den Einstellungen.</div>`);
+        setBanner(`<div class="banner-title">RMV API Abruf teilweise oder ganz fehlgeschlagen</div><div>Prüfe Stations-IDs und API-Key in den Einstellungen.</div>`);
       }
       renderCards(results, errorCount === config.connections.length ? "demo" : "live");
     }
@@ -1332,16 +1321,10 @@
       });
     }
 
-    function syncProxyFieldVisibility() {
-      const mode = document.getElementById("proxyModeSelect").value;
-      document.getElementById("customProxyField").classList.toggle("hidden", mode !== "custom");
-    }
-
     function openSettings(tab = "connections") {
       document.getElementById("apiKeyInput").value = config.apiKey || "";
-      document.getElementById("proxyModeSelect").value = config.proxyMode || "custom";
-      document.getElementById("customProxyInput").value = config.customProxy || "";
-      syncProxyFieldVisibility();
+      document.getElementById("proxyModeSelect").value = FIXED_PROXY_MODE;
+      document.getElementById("customProxyInput").value = FIXED_WORKER_URL;
       renderConnectionsList();
       switchTab(tab);
       document.getElementById("settingsModal").classList.add("open");
@@ -1361,7 +1344,6 @@
     document.getElementById("refreshBtn").addEventListener("click", loadAll);
 
     document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
-    document.getElementById("proxyModeSelect").addEventListener("change", syncProxyFieldVisibility);
 
     document.getElementById("stationSearchBtn").addEventListener("click", runStationSearch);
     document.getElementById("stationSearchInput").addEventListener("keydown", e => {
@@ -1405,8 +1387,6 @@
 
     document.getElementById("saveApiBtn").addEventListener("click", () => {
       config.apiKey = document.getElementById("apiKeyInput").value.trim();
-      config.proxyMode = document.getElementById("proxyModeSelect").value;
-      config.customProxy = document.getElementById("customProxyInput").value.trim();
       saveConfig();
       document.getElementById("settingsModal").classList.remove("open");
       loadAll();
@@ -1414,8 +1394,6 @@
 
     document.getElementById("testApiBtn").addEventListener("click", async () => {
       config.apiKey = document.getElementById("apiKeyInput").value.trim();
-      config.proxyMode = document.getElementById("proxyModeSelect").value;
-      config.customProxy = document.getElementById("customProxyInput").value.trim();
       saveConfig();
 
       const diag = document.getElementById("diagBox");
