@@ -518,6 +518,32 @@
     .tab-btn.active { background: var(--surface-2); color: var(--text); border-color: var(--accent); }
 
     .field { margin-bottom: 12px; }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      margin-bottom: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .checkbox-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .checkbox-row span {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
 
@@ -741,6 +767,18 @@
         </div>
 
         <div class="field">
+          <label>Zusatzanzeigen</label>
+          <label class="checkbox-row" for="showWeatherCheckbox">
+            <input id="showWeatherCheckbox" type="checkbox" checked />
+            <span>Wetter anzeigen (Frankfurt, Open-Meteo)</span>
+          </label>
+          <label class="checkbox-row" for="showSp500Checkbox">
+            <input id="showSp500Checkbox" type="checkbox" checked />
+            <span>S&amp;P 500 anzeigen</span>
+          </label>
+        </div>
+
+        <div class="field">
           <label for="proxyModeSelect">Proxy-Modus (fest hinterlegt)</label>
           <select id="proxyModeSelect" disabled>
             <option value="custom" selected>Eigener Proxy (Cloudflare Worker)</option>
@@ -846,9 +884,20 @@
       return { icon: "🌡️", label: "Wetter" };
     }
 
+    function syncAuxVisibility() {
+      const weatherEl = document.getElementById("weatherBadge");
+      const sp500El = document.getElementById("sp500Badge");
+      if (weatherEl) weatherEl.classList.toggle("hidden", config.showWeather === false);
+      if (sp500El) sp500El.classList.toggle("hidden", config.showSp500 === false);
+    }
+
     function renderWeatherPill(data) {
       const el = document.getElementById("weatherBadge");
       if (!el) return;
+      if (config.showWeather === false) {
+        el.classList.add("hidden");
+        return;
+      }
       if (!data || !Number.isFinite(Number(data.temp))) {
         el.className = "weather-pill muted";
         el.textContent = "🌤 -- °C";
@@ -865,6 +914,11 @@
     }
 
     async function loadWeather(force = false) {
+      if (config.showWeather === false) {
+        syncAuxVisibility();
+        return;
+      }
+
       let cached = null;
       try {
         const raw = safeStorage.get(WEATHER_CACHE_KEY);
@@ -899,6 +953,10 @@
     function renderSp500Pill(data) {
       const el = document.getElementById("sp500Badge");
       if (!el) return;
+      if (config.showSp500 === false) {
+        el.classList.add("hidden");
+        return;
+      }
       if (!data || !Number.isFinite(Number(data.pct))) {
         el.className = "market-pill muted";
         el.textContent = "📈 S&P 500 --";
@@ -922,6 +980,11 @@
     }
 
     async function loadSp500(force = false) {
+      if (config.showSp500 === false) {
+        syncAuxVisibility();
+        return;
+      }
+
       let cached = null;
       try {
         const raw = safeStorage.get(SP500_CACHE_KEY);
@@ -992,6 +1055,8 @@
       const base = {
         title: "Frankfurt Abfahrten",
         apiKey: "",
+        showWeather: true,
+        showSp500: true,
         proxyMode: FIXED_PROXY_MODE,
         customProxy: FIXED_WORKER_URL,
         connections: DEFAULT_CONNECTIONS.map(normalizeConnection)
@@ -1008,6 +1073,8 @@
           ...base,
           ...parsed,
           title: typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim() : base.title,
+          showWeather: typeof parsed.showWeather === "boolean" ? parsed.showWeather : true,
+          showSp500: typeof parsed.showSp500 === "boolean" ? parsed.showSp500 : true,
           proxyMode: FIXED_PROXY_MODE,
           customProxy: FIXED_WORKER_URL,
           connections: list.length ? list : DEFAULT_CONNECTIONS.map(normalizeConnection)
@@ -1712,6 +1779,7 @@
     async function loadAll(forceAux = false) {
       document.getElementById("appTitle").textContent = config.title || "Frankfurt Abfahrten";
       document.getElementById("metaLine").textContent = `Stand: ${new Date().toLocaleString("de-DE")} · Tipp: Karte gedrückt halten für GPS-Fußweg`;
+      syncAuxVisibility();
       loadWeather(forceAux);
       loadSp500(forceAux);
 
@@ -1822,6 +1890,8 @@
 
     function openSettings(tab = "connections") {
       document.getElementById("apiKeyInput").value = config.apiKey || "";
+      document.getElementById("showWeatherCheckbox").checked = config.showWeather !== false;
+      document.getElementById("showSp500Checkbox").checked = config.showSp500 !== false;
       document.getElementById("proxyModeSelect").value = FIXED_PROXY_MODE;
       document.getElementById("customProxyInput").value = FIXED_WORKER_URL;
       renderConnectionsList();
@@ -1928,6 +1998,8 @@
 
     document.getElementById("saveApiBtn").addEventListener("click", () => {
       config.apiKey = document.getElementById("apiKeyInput").value.trim();
+      config.showWeather = document.getElementById("showWeatherCheckbox").checked;
+      config.showSp500 = document.getElementById("showSp500Checkbox").checked;
       saveConfig();
       document.getElementById("settingsModal").classList.remove("open");
       loadAll(false);
@@ -1935,6 +2007,8 @@
 
     document.getElementById("testApiBtn").addEventListener("click", async () => {
       config.apiKey = document.getElementById("apiKeyInput").value.trim();
+      config.showWeather = document.getElementById("showWeatherCheckbox").checked;
+      config.showSp500 = document.getElementById("showSp500Checkbox").checked;
       saveConfig();
       const diag = document.getElementById("diagBox");
       diag.classList.remove("hidden"); diag.textContent = "Teste Verbindung …";
