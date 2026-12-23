@@ -117,14 +117,8 @@
       white-space: nowrap;
     }
 
-    .weather-pill.muted {
-      color: var(--muted);
-    }
-
-    .weather-desc {
-      color: var(--muted);
-      font-weight: 600;
-    }
+    .weather-pill.muted { color: var(--muted); }
+    .weather-desc { color: var(--muted); font-weight: 600; }
 
     .meta {
       color: var(--muted);
@@ -149,6 +143,12 @@
       border-radius: 18px;
       padding: 12px 12px 10px;
       margin-bottom: 14px;
+      transition: border-color 0.14s ease, transform 0.14s ease;
+    }
+
+    .card.long-pressing {
+      border-color: var(--accent);
+      transform: scale(0.992);
     }
 
     .card-toggle {
@@ -163,12 +163,13 @@
       padding: 4px 2px 6px;
       text-align: left;
       cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
     }
 
-    .card-toggle-main {
-      min-width: 0;
-      flex: 1;
-    }
+    .card-toggle-main { min-width: 0; flex: 1; }
 
     .card h2 {
       margin: 0 0 3px;
@@ -177,10 +178,7 @@
       letter-spacing: -0.02em;
     }
 
-    .card-sub {
-      color: var(--muted);
-      font-size: 13px;
-    }
+    .card-sub { color: var(--muted); font-size: 13px; }
 
     .card-preview {
       margin-top: 6px;
@@ -199,13 +197,34 @@
       white-space: nowrap;
     }
 
-    .card-preview strong {
-      color: #4ade80;
-      font-weight: 800;
+    .card-preview strong { color: #4ade80; font-weight: 800; }
+    .card-preview.warn strong { color: #fbbf24; }
+
+    .walk-box {
+      margin-top: 8px;
+      padding: 8px 11px;
+      border-radius: 12px;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      background: rgba(59, 130, 246, 0.10);
+      font-size: 12px;
+      color: #dbeafe;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
-    .card-preview.warn strong {
-      color: #fbbf24;
+    .walk-box.err {
+      border-color: rgba(239, 68, 68, 0.4);
+      background: rgba(127, 29, 29, 0.25);
+      color: #fecaca;
+    }
+
+    .walk-box a {
+      color: #93c5fd;
+      font-weight: 700;
+      text-decoration: none;
     }
 
     .chevron {
@@ -234,9 +253,7 @@
       border-top: 1px solid rgba(255, 255, 255, 0.06);
     }
 
-    .card.collapsed .card-body {
-      display: none;
-    }
+    .card.collapsed .card-body { display: none; }
 
     .mode-toggle {
       display: flex;
@@ -481,17 +498,8 @@
       cursor: pointer;
     }
 
-    .btn.sm {
-      padding: 6px 10px;
-      font-size: 13px;
-      border-radius: 9px;
-    }
-
-    .btn.danger {
-      border-color: rgba(239, 68, 68, 0.45);
-      color: #fca5a5;
-    }
-
+    .btn.sm { padding: 6px 10px; font-size: 13px; border-radius: 9px; }
+    .btn.danger { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
     .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 
     .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
@@ -507,14 +515,8 @@
     .tab-btn.active { background: var(--surface-2); color: var(--text); border-color: var(--accent); }
 
     .field { margin-bottom: 12px; }
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-    @media (max-width: 520px) {
-      .grid-2 { grid-template-columns: 1fr; }
-    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
 
     label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
     input, select, textarea {
@@ -570,17 +572,8 @@
       margin-bottom: 10px;
     }
 
-    .conn-actions {
-      display: flex;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    .conn-meta-note {
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 6px;
-    }
+    .conn-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .conn-meta-note { font-size: 11px; color: var(--muted); margin-top: 6px; }
 
     .search-box {
       padding: 12px;
@@ -590,12 +583,7 @@
       margin-bottom: 14px;
     }
 
-    .search-status {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 6px;
-    }
-
+    .search-status { font-size: 12px; color: var(--muted); margin-top: 6px; }
     .search-status.ok { color: #4ade80; }
     .search-status.err { color: #fca5a5; }
 
@@ -619,16 +607,8 @@
       cursor: pointer;
     }
 
-    .search-item:hover {
-      border-color: var(--accent);
-      background: var(--surface-2);
-    }
-
-    .search-item-sub {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
+    .search-item:hover { border-color: var(--accent); background: var(--surface-2); }
+    .search-item-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
     .hidden { display: none; }
   </style>
@@ -649,10 +629,10 @@
       <div id="statusBadge" class="badge demo">● Demo-Modus</div>
       <div id="weatherBadge" class="weather-pill muted" title="Wetter Frankfurt am Main (Open-Meteo)">🌤 -- °C</div>
     </div>
-    <div id="metaLine" class="meta">Wird initialisiert …</div>
+    <div id="metaLine" class="meta">Wird initialisiert … · Tipp: Karte gedrückt halten für GPS-Fußweg</div>
     <div id="bannerArea"></div>
     <div id="cardsArea"></div>
-    <div class="footer-note">Fahrplandaten: RMV Open Data · Wetter: Open-Meteo (CC BY 4.0)</div>
+    <div class="footer-note">Fahrplandaten: RMV Open Data · Wetter: Open-Meteo · Fußweg: OSRM / Haversine</div>
   </div>
 
   <div class="modal-backdrop" id="settingsModal">
@@ -784,10 +764,20 @@
     const WEATHER_CACHE_KEY = "ffm_weather_cache_v1";
     const WEATHER_TTL_MS = 15 * 60 * 1000;
     const FRANKFURT_WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=50.1109&longitude=8.6821&current=temperature_2m,weather_code,is_day&timezone=Europe%2FBerlin";
+    const LONG_PRESS_MS = 550;
 
     const MAX_DISPLAY_JOURNEYS = 100;
     const FIXED_PROXY_MODE = "custom";
     const FIXED_WORKER_URL = "https://rmv-proxy.joahbidde321.workers.dev";
+
+    const FALLBACK_COORDS = {
+      "3000137": { lat: 50.1055, lon: 8.5988 }, // Frankfurt (Main) Neumarkt
+      "3000140": { lat: 50.1046, lon: 8.5957 }, // Frankfurt (Main) Nied Bahnhof
+      "3000010": { lat: 50.1071, lon: 8.6638 }, // Frankfurt Hbf
+      "3000004": { lat: 50.1128, lon: 8.6725 }, // Willy-Brandt-Platz
+      "3000001": { lat: 50.1144, lon: 8.6783 }, // Hauptwache
+      "3001997": { lat: 50.1036, lon: 8.5936 }  // Nied Bf/Friedhof
+    };
 
     const TRANSPORT_LABELS = {
       s: "S-Bahn",
@@ -798,84 +788,12 @@
     };
 
     const DEFAULT_CONNECTIONS = [
-      {
-        id: "3000137",
-        title: "Frankfurt (Main) Neumarkt",
-        subtitle: "59",
-        maxJourneys: 3,
-        lineFilter: "",
-        directionFilter: "",
-        dirPresetA: "",
-        dirPresetB: "",
-        activeDirMode: "a",
-        activeTransportMode: "all",
-        collapsed: true
-      },
-      {
-        id: "3000140",
-        title: "Frankfurt (Main) Nied Bahnhof",
-        subtitle: "S1, S2, S6",
-        maxJourneys: 3,
-        lineFilter: "S1, S2, S6",
-        directionFilter: "",
-        dirPresetA: "Dietzenbach, Rödermark",
-        dirPresetB: "Wiesbaden",
-        activeDirMode: "a",
-        activeTransportMode: "all",
-        collapsed: true
-      },
-      {
-        id: "3000010",
-        title: "Frankfurt Hbf",
-        subtitle: "ICE, 1, 3, 40, 52, ECE",
-        maxJourneys: 3,
-        lineFilter: "U4",
-        directionFilter: "",
-        dirPresetA: "",
-        dirPresetB: "",
-        activeDirMode: "b",
-        activeTransportMode: "all",
-        collapsed: true
-      },
-      {
-        id: "3000004",
-        title: "F Willy-Brandt-Platz",
-        subtitle: "U1, U2, U3, U4, U5, U8",
-        maxJourneys: 3,
-        lineFilter: "U1, U2, U3, U4, U5, U8",
-        directionFilter: "",
-        dirPresetA: "Ginnheim, Eschbach, Oberursel, Riedberg",
-        dirPresetB: "",
-        activeDirMode: "a",
-        activeTransportMode: "all",
-        collapsed: true
-      },
-      {
-        id: "3000001",
-        title: "Hauptwache",
-        subtitle: "",
-        maxJourneys: 3,
-        lineFilter: "S1, S2",
-        directionFilter: "",
-        dirPresetA: "Wiesbaden, Niedernhausen",
-        dirPresetB: "Rödermark, Dietzenbach",
-        activeDirMode: "a",
-        activeTransportMode: "all",
-        collapsed: true
-      },
-      {
-        id: "3001997",
-        title: "F Nied Bf/Friedhof Bus",
-        subtitle: "59",
-        maxJourneys: 3,
-        lineFilter: "59",
-        directionFilter: "",
-        dirPresetA: "",
-        dirPresetB: "",
-        activeDirMode: "a",
-        activeTransportMode: "all",
-        collapsed: true
-      }
+      { id: "3000137", title: "Frankfurt (Main) Neumarkt", subtitle: "59", maxJourneys: 3, lineFilter: "", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1055, lon: 8.5988 },
+      { id: "3000140", title: "Frankfurt (Main) Nied Bahnhof", subtitle: "S1, S2, S6", maxJourneys: 3, lineFilter: "S1, S2, S6", directionFilter: "", dirPresetA: "Dietzenbach, Rödermark", dirPresetB: "Wiesbaden", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1046, lon: 8.5957 },
+      { id: "3000010", title: "Frankfurt Hbf", subtitle: "ICE, 1, 3, 40, 52, ECE", maxJourneys: 3, lineFilter: "U4", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "b", activeTransportMode: "all", collapsed: true, lat: 50.1071, lon: 8.6638 },
+      { id: "3000004", title: "F Willy-Brandt-Platz", subtitle: "U1, U2, U3, U4, U5, U8", maxJourneys: 3, lineFilter: "U1, U2, U3, U4, U5, U8", directionFilter: "", dirPresetA: "Ginnheim, Eschbach, Oberursel, Riedberg", dirPresetB: "", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1128, lon: 8.6725 },
+      { id: "3000001", title: "Hauptwache", subtitle: "", maxJourneys: 3, lineFilter: "S1, S2", directionFilter: "", dirPresetA: "Wiesbaden, Niedernhausen", dirPresetB: "Rödermark, Dietzenbach", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1144, lon: 8.6783 },
+      { id: "3001997", title: "F Nied Bf/Friedhof Bus", subtitle: "59", maxJourneys: 3, lineFilter: "59", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1036, lon: 8.5936 }
     ];
 
     const memoryStorage = new Map();
@@ -887,6 +805,9 @@
         try { localStorage.setItem(key, value); } catch (_) { memoryStorage.set(key, value); }
       }
     };
+
+    const walkInfoByStationId = new Map();
+    const suppressedClickCards = new Set();
 
     function mapWeatherCode(code, isDay = 1) {
       const c = Number(code);
@@ -949,9 +870,7 @@
         };
         safeStorage.set(WEATHER_CACHE_KEY, JSON.stringify(payload));
         renderWeatherPill(payload);
-      } catch (_) {
-        // Stiller Fallback auf gecachten Stand
-      }
+      } catch (_) {}
     }
 
     function clampJourneys(val, fallback = 6) {
@@ -964,6 +883,8 @@
       const mode = c?.activeDirMode;
       const tMode = String(c?.activeTransportMode || "all").toLowerCase();
       const validTransport = ["all", "s", "u", "tram", "bus", "rail"];
+      const lat = Number(c?.lat);
+      const lon = Number(c?.lon);
       return {
         id: String(c?.id || "").trim(),
         title: String(c?.title || "Verbindung").trim(),
@@ -975,7 +896,9 @@
         dirPresetB: String(c?.dirPresetB || "").trim(),
         activeDirMode: mode === "a" || mode === "b" ? mode : "all",
         activeTransportMode: validTransport.includes(tMode) ? tMode : "all",
-        collapsed: typeof c?.collapsed === "boolean" ? c.collapsed : true
+        collapsed: typeof c?.collapsed === "boolean" ? c.collapsed : true,
+        lat: Number.isFinite(lat) ? lat : null,
+        lon: Number.isFinite(lon) ? lon : null
       };
     }
 
@@ -1040,19 +963,9 @@
         : Array.isArray(parsed?.connections)
           ? parsed.connections
           : null;
-
-      if (!rawList) {
-        throw new Error("JSON muss ein Array oder ein Objekt mit 'connections' enthalten.");
-      }
-
-      const normalized = rawList
-        .map(normalizeConnection)
-        .filter(c => c.id);
-
-      if (!normalized.length) {
-        throw new Error("Keine gültigen Verbindungen mit Stations-ID (id) gefunden.");
-      }
-
+      if (!rawList) throw new Error("JSON muss ein Array oder ein Objekt mit 'connections' enthalten.");
+      const normalized = rawList.map(normalizeConnection).filter(c => c.id);
+      if (!normalized.length) throw new Error("Keine gültigen Verbindungen mit Stations-ID (id) gefunden.");
       return {
         title: typeof parsed?.title === "string" && parsed.title.trim() ? parsed.title.trim() : "",
         connections: normalized
@@ -1073,9 +986,7 @@
         maxJourneys: String(limit),
         format: "json"
       });
-      if (durationMinutes > 0) {
-        params.set("duration", String(durationMinutes));
-      }
+      if (durationMinutes > 0) params.set("duration", String(durationMinutes));
       return `https://www.rmv.de/hapi/departureBoard?${params.toString()}`;
     }
 
@@ -1119,6 +1030,9 @@
         const extId = String(stop.extId || stop.id || "").trim();
         if (!extId) continue;
 
+        const lat = Number(stop.lat ?? stop.y);
+        const lon = Number(stop.lon ?? stop.x);
+
         const products = Array.isArray(stop.products)
           ? stop.products
           : Array.isArray(stop.productAtStop)
@@ -1134,6 +1048,8 @@
         hits.push({
           extId,
           name: String(stop.name).trim(),
+          lat: Number.isFinite(lat) ? lat : null,
+          lon: Number.isFinite(lon) ? lon : null,
           subtitle: lineNames.slice(0, 6).join(", "),
           lineFilterHint: lineNames.slice(0, 6).join(", ")
         });
@@ -1144,7 +1060,6 @@
     function renderStationSearchResults(hits, message = "") {
       const statusEl = document.getElementById("stationSearchStatus");
       const listEl = document.getElementById("stationSearchResults");
-
       if (message) statusEl.textContent = message;
 
       if (!hits.length) {
@@ -1165,19 +1080,16 @@
         btn.addEventListener("click", () => {
           const hit = hits[Number(btn.getAttribute("data-hit-idx"))];
           if (!hit) return;
-
           document.getElementById("connTitle").value = hit.name;
           document.getElementById("connId").value = hit.extId;
+          document.getElementById("connTitle").dataset.lat = hit.lat ?? "";
+          document.getElementById("connTitle").dataset.lon = hit.lon ?? "";
 
           const subEl = document.getElementById("connSubtitle");
-          if (hit.subtitle && !subEl.value.trim()) {
-            subEl.value = hit.subtitle;
-          }
+          if (hit.subtitle && !subEl.value.trim()) subEl.value = hit.subtitle;
 
           const lineFilterEl = document.getElementById("connLineFilter");
-          if (hit.lineFilterHint && !lineFilterEl.value.trim()) {
-            lineFilterEl.value = hit.lineFilterHint;
-          }
+          if (hit.lineFilterHint && !lineFilterEl.value.trim()) lineFilterEl.value = lineFilterEl.value || hit.lineFilterHint;
 
           statusEl.textContent = `Übernommen: ${hit.name} (ID ${hit.extId}).`;
           listEl.classList.add("hidden");
@@ -1188,15 +1100,8 @@
     async function runStationSearch() {
       const query = document.getElementById("stationSearchInput").value.trim();
       const statusEl = document.getElementById("stationSearchStatus");
-
-      if (query.length < 2) {
-        statusEl.textContent = "Bitte mindestens 2 Zeichen eingeben.";
-        return;
-      }
-      if (!config.apiKey || !config.apiKey.trim()) {
-        statusEl.textContent = "Kein RMV API-Key hinterlegt (unter RMV API & System eintragen).";
-        return;
-      }
+      if (query.length < 2) { statusEl.textContent = "Bitte mindestens 2 Zeichen eingeben."; return; }
+      if (!config.apiKey || !config.apiKey.trim()) { statusEl.textContent = "Kein RMV API-Key hinterlegt."; return; }
 
       statusEl.textContent = "Suche Haltestellen …";
       try {
@@ -1204,16 +1109,141 @@
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const json = await resp.json();
         const hits = parseLocationHits(json);
-        if (!hits.length) {
-          renderStationSearchResults([], "Keine Treffer gefunden.");
-          return;
-        }
+        if (!hits.length) { renderStationSearchResults([], "Keine Treffer gefunden."); return; }
         renderStationSearchResults(hits, `${hits.length} Treffer – antippen zum Ausfüllen:`);
       } catch (err) {
         renderStationSearchResults([], `Suche fehlgeschlagen: ${err?.message || String(err)}`);
       }
     }
 
+    // --- GPS & Fußweg-Berechnung (mit Koordinaten-Fallback) ---
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = d => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDistance(meters) {
+      if (!Number.isFinite(meters)) return "–";
+      return meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.round(meters)} m`;
+    }
+
+    function getCurrentPositionOnce() {
+      return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) {
+          reject(new Error("Geolocation wird von diesem Browser nicht unterstützt."));
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 9000,
+          maximumAge: 30000
+        });
+      });
+    }
+
+    async function resolveStationCoords(conn) {
+      if (Number.isFinite(conn.lat) && Number.isFinite(conn.lon)) {
+        return { lat: conn.lat, lon: conn.lon, source: "gespeichert" };
+      }
+
+      if (config.apiKey && config.apiKey.trim()) {
+        try {
+          const resp = await fetchWithTimeout(buildRequestUrl(buildLocationSearchUrl(conn.title || conn.id)), 6000);
+          if (resp.ok) {
+            const json = await resp.json();
+            const hits = parseLocationHits(json);
+            const match = hits.find(h => h.extId === conn.id && Number.isFinite(h.lat) && Number.isFinite(h.lon))
+              || hits.find(h => Number.isFinite(h.lat) && Number.isFinite(h.lon));
+            if (match) {
+              conn.lat = match.lat;
+              conn.lon = match.lon;
+              saveConfig();
+              return { lat: match.lat, lon: match.lon, source: "RMV" };
+            }
+          }
+        } catch (_) {}
+      }
+
+      const fb = FALLBACK_COORDS[conn.id];
+      if (fb) {
+        return { lat: fb.lat, lon: fb.lon, source: "Fallback" };
+      }
+
+      return null;
+    }
+
+    async function fetchWalkingRoute(fromLat, fromLon, toLat, toLon) {
+      const url = `https://router.project-osrm.org/route/v1/foot/${fromLon},${fromLat};${toLon},${toLat}?overview=false`;
+      try {
+        const resp = await fetchWithTimeout(url, 6000);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const json = await resp.json();
+        const route = json?.routes?.[0];
+        if (route && Number.isFinite(Number(route.distance)) && Number.isFinite(Number(route.duration))) {
+          return {
+            meters: Number(route.distance),
+            minutes: Math.max(1, Math.round(Number(route.duration) / 60)),
+            kind: "Fußweg"
+          };
+        }
+      } catch (_) {}
+
+      const airMeters = haversineMeters(fromLat, fromLon, toLat, toLon);
+      return {
+        meters: airMeters,
+        minutes: Math.max(1, Math.round((airMeters * 1.25) / 83.3)),
+        kind: "Luftlinie (Fallback)"
+      };
+    }
+
+    async function triggerWalkingCheck(cardIdx) {
+      const conn = config.connections[cardIdx];
+      if (!conn) return;
+
+      walkInfoByStationId.set(conn.id, { loading: true, text: "GPS wird abgefragt …" });
+      renderCards(lastLoadedState.items, lastLoadedState.mode);
+
+      try {
+        const pos = await getCurrentPositionOnce();
+        const userLat = pos.coords.latitude;
+        const userLon = pos.coords.longitude;
+
+        const stationCoords = await resolveStationCoords(conn);
+        if (!stationCoords) {
+          const mapsQuery = encodeURIComponent(`${conn.title} Frankfurt`);
+          walkInfoByStationId.set(conn.id, {
+            error: true,
+            text: "Keine Koordinaten für die Haltestelle gefunden.",
+            mapsUrl: `https://maps.apple.com/?q=${mapsQuery}`
+          });
+          renderCards(lastLoadedState.items, lastLoadedState.mode);
+          return;
+        }
+
+        const route = await fetchWalkingRoute(userLat, userLon, stationCoords.lat, stationCoords.lon);
+        const mapsUrl = `https://maps.apple.com/?saddr=${userLat},${userLon}&daddr=${stationCoords.lat},${stationCoords.lon}&dirflg=w`;
+
+        walkInfoByStationId.set(conn.id, {
+          text: `🚶 ${formatDistance(route.meters)} · ~${route.minutes} min (${route.kind}, Koord.: ${stationCoords.source})`,
+          mapsUrl
+        });
+      } catch (err) {
+        const msg = err?.code === 1
+          ? "Standortzugriff abgelehnt."
+          : (err?.message || "GPS-Abfrage fehlgeschlagen.");
+        walkInfoByStationId.set(conn.id, { error: true, text: msg });
+      }
+
+      renderCards(lastLoadedState.items, lastLoadedState.mode);
+    }
+
+    // --- Fahrplan-Logik ---
     function getDemoRows() {
       const now = Date.now();
       const samples = [
@@ -1226,15 +1256,9 @@
         const rt = new Date(now + s.min * 60000).toTimeString().slice(0, 5);
         const pl = new Date(now + s.sched * 60000).toTimeString().slice(0, 5);
         return {
-          min: s.min,
-          sortMin: s.min,
-          time: rt,
+          min: s.min, sortMin: s.min, time: rt,
           schedTime: s.delay > 0 || s.cancelled ? pl : "",
-          line: s.line,
-          direction: s.dir,
-          track: s.track,
-          delay: s.delay,
-          cancelled: s.cancelled
+          line: s.line, direction: s.dir, track: s.track, delay: s.delay, cancelled: s.cancelled
         };
       });
     }
@@ -1248,30 +1272,20 @@
     function cleanDirection(dir) {
       const s = String(dir || "Unbekannt").trim();
       const parts = s.split(/\s*-\s*/);
-      if (parts.length === 2 && parts[1].toLowerCase().startsWith(parts[0].toLowerCase())) {
-        return parts[1];
-      }
+      if (parts.length === 2 && parts[1].toLowerCase().startsWith(parts[0].toLowerCase())) return parts[1];
       return s;
     }
 
     function compactLabel(dir) {
-      return String(dir || "")
-        .replace(/^Frankfurt\s*\(Main\)\s*/i, "")
-        .trim();
+      return String(dir || "").replace(/^Frankfurt\s*\(Main\)\s*/i, "").trim();
     }
 
     function parseFilterList(text) {
-      return String(text || "")
-        .split(",")
-        .map(s => s.trim().toLowerCase())
-        .filter(Boolean);
+      return String(text || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
     }
 
     function normalizeLineToken(value) {
-      return String(value || "")
-        .toLowerCase()
-        .replace(/^(tram|str|bus)\s+/i, "")
-        .replace(/\s+/g, "");
+      return String(value || "").toLowerCase().replace(/^(tram|str|bus)\s+/i, "").replace(/\s+/g, "");
     }
 
     function detectTransportCategory(line) {
@@ -1287,16 +1301,11 @@
     function filterBaseRows(rows, conn) {
       const lineFilters = parseFilterList(conn.lineFilter);
       const dirFilters = parseFilterList(conn.directionFilter);
-
       return rows.filter(r => {
         const lineStr = String(r.line || "").toLowerCase();
         const lineNorm = normalizeLineToken(lineStr);
         const dirStr = String(r.direction || "").toLowerCase();
-
-        const lineOk = !lineFilters.length || lineFilters.some(f => {
-          const fNorm = normalizeLineToken(f);
-          return lineStr === f || lineNorm === fNorm || lineStr.includes(f);
-        });
+        const lineOk = !lineFilters.length || lineFilters.some(f => lineStr === f || lineNorm === normalizeLineToken(f) || lineStr.includes(f));
         const dirOk = !dirFilters.length || dirFilters.some(f => dirStr.includes(f));
         return lineOk && dirOk;
       });
@@ -1311,41 +1320,23 @@
       }
       const available = order.filter(k => (counts.get(k) || 0) > 0);
       const enabled = available.length >= 2;
-      const activeMode = enabled && available.includes(conn.activeTransportMode)
-        ? conn.activeTransportMode
-        : "all";
-
-      return {
-        enabled,
-        available,
-        activeMode,
-        options: available.map(k => ({ key: k, label: TRANSPORT_LABELS[k] || k }))
-      };
+      const activeMode = enabled && available.includes(conn.activeTransportMode) ? conn.activeTransportMode : "all";
+      return { enabled, available, activeMode, options: available.map(k => ({ key: k, label: TRANSPORT_LABELS[k] || k })) };
     }
 
     function resolveDirectionToggle(rowsForDir, conn) {
       const counts = new Map();
       for (const r of rowsForDir) {
         const key = String(r.direction || "").trim();
-        if (!key) continue;
-        counts.set(key, (counts.get(key) || 0) + 1);
+        if (key) counts.set(key, (counts.get(key) || 0) + 1);
       }
-      const topDirs = [...counts.entries()]
-        .sort((a, b) => b[1] - a[1])
-        .map(([dir]) => dir);
-
+      const topDirs = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([dir]) => dir);
       const presetA = String(conn.dirPresetA || "").trim();
       const presetB = String(conn.dirPresetB || "").trim();
-
-      const autoA = topDirs[0] || "";
-      const autoB = topDirs[1] || "";
-
-      const filterA = presetA || autoA;
-      const filterB = presetB || autoB;
-
-      const labelA = presetA ? compactLabel(presetA.split(",")[0]) : compactLabel(autoA);
-      const labelB = presetB ? compactLabel(presetB.split(",")[0]) : compactLabel(autoB);
-
+      const filterA = presetA || topDirs[0] || "";
+      const filterB = presetB || topDirs[1] || "";
+      const labelA = presetA ? compactLabel(presetA.split(",")[0]) : compactLabel(topDirs[0] || "");
+      const labelB = presetB ? compactLabel(presetB.split(",")[0]) : compactLabel(topDirs[1] || "");
       const enabled = Boolean(filterA && filterB && filterA.toLowerCase() !== filterB.toLowerCase());
       return { enabled, filterA, filterB, labelA, labelB };
     }
@@ -1353,11 +1344,9 @@
     function applyConnectionFilters(rawRows, conn) {
       const baseRows = filterBaseRows(rawRows, conn);
       const transport = resolveTransportToggle(baseRows, conn);
-
       const transportRows = transport.activeMode !== "all"
         ? baseRows.filter(r => detectTransportCategory(r.line) === transport.activeMode)
         : baseRows;
-
       const toggle = resolveDirectionToggle(transportRows, conn);
       const maxJourneys = clampJourneys(conn.maxJourneys, 6);
       const mode = toggle.enabled ? (conn.activeDirMode || "all") : "all";
@@ -1365,24 +1354,12 @@
       let activeRows = transportRows;
       if (mode === "a" && toggle.filterA) {
         const tokens = parseFilterList(toggle.filterA);
-        activeRows = transportRows.filter(r => {
-          const d = String(r.direction || "").toLowerCase();
-          return tokens.some(t => d.includes(t));
-        });
+        activeRows = transportRows.filter(r => tokens.some(t => String(r.direction || "").toLowerCase().includes(t)));
       } else if (mode === "b" && toggle.filterB) {
         const tokens = parseFilterList(toggle.filterB);
-        activeRows = transportRows.filter(r => {
-          const d = String(r.direction || "").toLowerCase();
-          return tokens.some(t => d.includes(t));
-        });
+        activeRows = transportRows.filter(r => tokens.some(t => String(r.direction || "").toLowerCase().includes(t)));
       }
-
-      return {
-        rows: activeRows.slice(0, maxJourneys),
-        transport,
-        toggle,
-        activeMode: mode
-      };
+      return { rows: activeRows.slice(0, maxJourneys), transport, toggle, activeMode: mode };
     }
 
     function parseDepartures(json) {
@@ -1394,7 +1371,6 @@
         const planTime = String(item.time || "").slice(0, 5);
         const rtTime = String(item.rtTime || "").slice(0, 5);
         const activeTime = rtTime || planTime || "--:--";
-
         const pMin = toMinutes(planTime);
         const rMin = toMinutes(rtTime);
         let delay = 0;
@@ -1404,7 +1380,6 @@
           if (diff > 720) diff -= 1440;
           delay = Math.max(0, diff);
         }
-
         const aMin = toMinutes(activeTime);
         let sortMin = Number.MAX_SAFE_INTEGER;
         let minUntil = 0;
@@ -1414,23 +1389,10 @@
           sortMin = diff;
           minUntil = Math.max(0, diff);
         }
-
         const cancelled = Boolean(item.cancelled || item.rtCancelled);
         const track = item.rtTrack || item.track || "–";
-
-        return {
-          min: minUntil,
-          sortMin,
-          time: activeTime,
-          schedTime: delay > 0 || cancelled ? planTime : "",
-          line: item.Product?.line || item.name || "RMV",
-          direction: cleanDirection(item.direction),
-          track,
-          delay,
-          cancelled
-        };
+        return { min: minUntil, sortMin, time: activeTime, schedTime: delay > 0 || cancelled ? planTime : "", line: item.Product?.line || item.name || "RMV", direction: cleanDirection(item.direction), track, delay, cancelled };
       });
-
       rows.sort((a, b) => a.sortMin - b.sortMin);
       return rows;
     }
@@ -1438,44 +1400,24 @@
     function formatLineBadge(line) {
       const raw = String(line || "RMV").trim();
       const match = raw.match(/^(Tram|Bus|STR|S|U|RE|RB|ICE|IC)\s*(.+)$/i);
-      let prefix = "";
-      let main = raw;
-      let cls = "line-pill";
-
+      let prefix = "", main = raw, cls = "line-pill";
       if (match) {
         const kind = match[1].toUpperCase();
         main = match[2].trim();
-        if (kind === "U") {
-          cls = "line-pill u";
-          main = `U${main}`;
-        } else if (kind === "S") {
-          cls = "line-pill s";
-          main = `S${main}`;
-        } else if (kind === "TRAM" || kind === "STR") {
-          cls = "line-pill t";
-          prefix = "Tram";
-        } else if (kind === "BUS") {
-          cls = "line-pill b";
-          prefix = "Bus";
-        }
-      } else if (raw.toUpperCase().startsWith("U")) {
-        cls = "line-pill u";
-      } else if (raw.toUpperCase().startsWith("S")) {
-        cls = "line-pill s";
-      }
-
+        if (kind === "U") { cls = "line-pill u"; main = `U${main}`; }
+        else if (kind === "S") { cls = "line-pill s"; main = `S${main}`; }
+        else if (kind === "TRAM" || kind === "STR") { cls = "line-pill t"; prefix = "Tram"; }
+        else if (kind === "BUS") { cls = "line-pill b"; prefix = "Bus"; }
+      } else if (raw.toUpperCase().startsWith("U")) cls = "line-pill u";
+      else if (raw.toUpperCase().startsWith("S")) cls = "line-pill s";
       const prefixHtml = prefix ? `<span class="line-prefix">${escapeHtml(prefix)}</span>` : "";
       return `<span class="${cls}">${prefixHtml}<span>${escapeHtml(main)}</span></span>`;
     }
 
     function buildCardPreview(rows, error, mode) {
-      if (error) {
-        return `<span class="card-preview warn"><strong>Fehler</strong> · ${escapeHtml(error)}</span>`;
-      }
+      if (error) return `<span class="card-preview warn"><strong>Fehler</strong> · ${escapeHtml(error)}</span>`;
       const next = rows.find(r => !r.cancelled) || rows[0];
-      if (!next) {
-        return `<span class="card-preview">Keine passenden Abfahrten</span>`;
-      }
+      if (!next) return `<span class="card-preview">Keine passenden Abfahrten</span>`;
       const dep = next.min === 0 && !next.cancelled ? "Jetzt" : `${next.min} min`;
       const tag = mode === "live" ? "Live" : "Demo";
       return `<span class="card-preview"><strong>${escapeHtml(dep)}</strong> · ${escapeHtml(next.line)} → ${escapeHtml(compactLabel(next.direction))} (${tag})</span>`;
@@ -1503,66 +1445,54 @@
           filterInfo ? `Filter: ${filterInfo}` : ""
         ].filter(Boolean).join(" · ");
 
+        const walk = walkInfoByStationId.get(item.conn.id);
+        const walkHtml = walk
+          ? `<div class="walk-box ${walk.error ? "err" : ""}">
+               <span>${escapeHtml(walk.text)}</span>
+               ${walk.mapsUrl ? `<a href="${escapeHtml(walk.mapsUrl)}" target="_blank" rel="noopener">Route öffnen →</a>` : ""}
+             </div>`
+          : "";
+
         const transportHtml = view.transport.enabled
-          ? `
-            <div class="mode-toggle" role="group" aria-label="Verkehrsmittel wählen">
-              <button type="button" class="mode-toggle-btn ${view.transport.activeMode === "all" ? "active" : ""}" data-card-idx="${idx}" data-transport-mode="all">Alle</button>
-              ${view.transport.options.map(opt => `
-                <button type="button" class="mode-toggle-btn ${view.transport.activeMode === opt.key ? "active" : ""}" data-card-idx="${idx}" data-transport-mode="${escapeHtml(opt.key)}">${escapeHtml(opt.label)}</button>
-              `).join("")}
-            </div>
-          `
+          ? `<div class="mode-toggle" role="group">
+               <button type="button" class="mode-toggle-btn ${view.transport.activeMode === "all" ? "active" : ""}" data-card-idx="${idx}" data-transport-mode="all">Alle</button>
+               ${view.transport.options.map(opt => `<button type="button" class="mode-toggle-btn ${view.transport.activeMode === opt.key ? "active" : ""}" data-card-idx="${idx}" data-transport-mode="${escapeHtml(opt.key)}">${escapeHtml(opt.label)}</button>`).join("")}
+             </div>`
           : "";
 
         const toggleHtml = view.toggle.enabled
-          ? `
-            <div class="dir-toggle" role="group" aria-label="Richtung wählen">
-              <button type="button" class="dir-toggle-btn ${view.activeMode === "all" ? "active" : ""}" data-card-idx="${idx}" data-dir-mode="all">Alle</button>
-              <button type="button" class="dir-toggle-btn ${view.activeMode === "a" ? "active" : ""}" data-card-idx="${idx}" data-dir-mode="a" title="${escapeHtml(view.toggle.labelA)}">→ ${escapeHtml(view.toggle.labelA)}</button>
-              <button type="button" class="dir-toggle-btn ${view.activeMode === "b" ? "active" : ""}" data-card-idx="${idx}" data-dir-mode="b" title="${escapeHtml(view.toggle.labelB)}">→ ${escapeHtml(view.toggle.labelB)}</button>
-            </div>
-          `
+          ? `<div class="dir-toggle" role="group">
+               <button type="button" class="dir-toggle-btn ${view.activeMode === "all" ? "active" : ""}" data-card-idx="${idx}" data-dir-mode="all">Alle</button>
+               <button type="button" class="dir-toggle-btn ${view.activeMode === "a" ? "active" : ""}" data-card-idx="${idx}" data-dir-mode="a">→ ${escapeHtml(view.toggle.labelA)}</button>
+               <button type="button" class="dir-toggle-btn ${view.activeMode === "b" ? "active" : ""}" data-card-idx="${idx}" data-dir-mode="b">→ ${escapeHtml(view.toggle.labelB)}</button>
+             </div>`
           : "";
 
         const rowsHtml = rows.length
           ? rows.map(r => {
               const depLabel = r.min === 0 && !r.cancelled ? "Jetzt" : `${r.min} min`;
-              const schedHtml = r.schedTime && r.schedTime !== r.time
-                ? `<span class="sched-strike">${escapeHtml(r.schedTime)}</span>`
-                : "";
-              const cancelHtml = r.cancelled
-                ? `<span class="cancel-tag">Ausfall</span>`
-                : "";
-
+              const schedHtml = r.schedTime && r.schedTime !== r.time ? `<span class="sched-strike">${escapeHtml(r.schedTime)}</span>` : "";
+              const cancelHtml = r.cancelled ? `<span class="cancel-tag">Ausfall</span>` : "";
               return `
                 <tr class="${r.cancelled ? "row-cancel" : ""}">
-                  <td>
-                    <div class="dep-min">${escapeHtml(depLabel)}</div>
-                    <div class="dep-times">
-                      <span>${escapeHtml(r.time)}</span>
-                      ${schedHtml}
-                      ${cancelHtml}
-                    </div>
-                  </td>
+                  <td><div class="dep-min">${escapeHtml(depLabel)}</div><div class="dep-times"><span>${escapeHtml(r.time)}</span>${schedHtml}${cancelHtml}</div></td>
                   <td>${formatLineBadge(r.line)}</td>
                   <td><div class="dir-txt">${escapeHtml(r.direction)}</div></td>
                   <td class="num"><span class="track-txt">${escapeHtml(r.track)}</span></td>
-                </tr>
-              `;
+                </tr>`;
             }).join("")
-          : `<tr><td colspan="4" style="color:var(--muted);">Keine passenden Abfahrten gefunden.${view.activeMode !== "all" ? ` <button type="button" class="inline-link" data-card-idx="${idx}" data-dir-mode="all">Alle anzeigen</button>` : ""}</td></tr>`;
+          : `<tr><td colspan="4" style="color:var(--muted);">Keine passenden Abfahrten gefunden.</td></tr>`;
 
-        const errHtml = item.error
-          ? `<div class="card-err">Fehler: ${escapeHtml(item.error)}</div>`
-          : "";
+        const errHtml = item.error ? `<div class="card-err">Fehler: ${escapeHtml(item.error)}</div>` : "";
 
         return `
-          <section class="card ${isCollapsed ? "collapsed" : "open"}">
+          <section class="card ${isCollapsed ? "collapsed" : "open"}" data-card-section="${idx}">
             <button type="button" class="card-toggle" data-toggle-card="${idx}" aria-expanded="${!isCollapsed}">
               <div class="card-toggle-main">
                 <h2>${escapeHtml(item.conn.title)}</h2>
                 <div class="card-sub">${escapeHtml(summary)}</div>
                 ${buildCardPreview(rows, item.error, mode)}
+                ${walkHtml}
               </div>
               <span class="chevron" aria-hidden="true">▾</span>
             </button>
@@ -1571,24 +1501,55 @@
               ${toggleHtml}
               ${errHtml}
               <table>
-                <thead>
-                  <tr>
-                    <th>Abfahrt</th>
-                    <th>Linie</th>
-                    <th>Ziel</th>
-                    <th class="num">Gleis</th>
-                  </tr>
-                </thead>
+                <thead><tr><th>Abfahrt</th><th>Linie</th><th>Ziel</th><th class="num">Gleis</th></tr></thead>
                 <tbody>${rowsHtml}</tbody>
               </table>
             </div>
-          </section>
-        `;
+          </section>`;
       }).join("");
 
       area.querySelectorAll("[data-toggle-card]").forEach(btn => {
+        const cardIdx = Number(btn.getAttribute("data-toggle-card"));
+        const cardEl = btn.closest("[data-card-section]");
+        let timer = null;
+        let fired = false;
+        let startX = 0;
+        let startY = 0;
+
+        const clearTimer = () => {
+          if (timer) { clearTimeout(timer); timer = null; }
+          cardEl?.classList.remove("long-pressing");
+        };
+
+        btn.addEventListener("pointerdown", e => {
+          if (e.button && e.button !== 0) return;
+          fired = false;
+          startX = e.clientX;
+          startY = e.clientY;
+          cardEl?.classList.add("long-pressing");
+          timer = setTimeout(() => {
+            fired = true;
+            suppressedClickCards.add(cardIdx);
+            cardEl?.classList.remove("long-pressing");
+            triggerWalkingCheck(cardIdx);
+          }, LONG_PRESS_MS);
+        });
+
+        btn.addEventListener("pointermove", e => {
+          if (!timer) return;
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 12) clearTimer();
+        });
+
+        btn.addEventListener("pointerup", clearTimer);
+        btn.addEventListener("pointercancel", clearTimer);
+        btn.addEventListener("pointerleave", clearTimer);
+        btn.addEventListener("contextmenu", e => e.preventDefault());
+
         btn.addEventListener("click", () => {
-          const cardIdx = Number(btn.getAttribute("data-toggle-card"));
+          if (fired || suppressedClickCards.has(cardIdx)) {
+            suppressedClickCards.delete(cardIdx);
+            return;
+          }
           if (!config.connections[cardIdx]) return;
           config.connections[cardIdx].collapsed = config.connections[cardIdx].collapsed === false;
           saveConfig();
@@ -1599,9 +1560,8 @@
       area.querySelectorAll("[data-transport-mode]").forEach(btn => {
         btn.addEventListener("click", () => {
           const cardIdx = Number(btn.getAttribute("data-card-idx"));
-          const nextMode = btn.getAttribute("data-transport-mode");
           if (!config.connections[cardIdx]) return;
-          config.connections[cardIdx].activeTransportMode = nextMode;
+          config.connections[cardIdx].activeTransportMode = btn.getAttribute("data-transport-mode");
           config.connections[cardIdx].activeDirMode = "all";
           saveConfig();
           renderCards(lastLoadedState.items, lastLoadedState.mode);
@@ -1611,9 +1571,8 @@
       area.querySelectorAll("[data-dir-mode]").forEach(btn => {
         btn.addEventListener("click", () => {
           const cardIdx = Number(btn.getAttribute("data-card-idx"));
-          const nextMode = btn.getAttribute("data-dir-mode");
           if (!config.connections[cardIdx]) return;
-          config.connections[cardIdx].activeDirMode = nextMode;
+          config.connections[cardIdx].activeDirMode = btn.getAttribute("data-dir-mode");
           saveConfig();
           renderCards(lastLoadedState.items, lastLoadedState.mode);
         });
@@ -1628,13 +1587,12 @@
 
     function setBanner(html) {
       const area = document.getElementById("bannerArea");
-      if (!html) { area.innerHTML = ""; return; }
-      area.innerHTML = `<div class="banner">${html}</div>`;
+      area.innerHTML = html ? `<div class="banner">${html}</div>` : "";
     }
 
     async function loadAll(forceWeather = false) {
       document.getElementById("appTitle").textContent = config.title || "Frankfurt Abfahrten";
-      document.getElementById("metaLine").textContent = `Stand: ${new Date().toLocaleString("de-DE")}`;
+      document.getElementById("metaLine").textContent = `Stand: ${new Date().toLocaleString("de-DE")} · Tipp: Karte gedrückt halten für GPS-Fußweg`;
       loadWeather(forceWeather);
 
       const hasKey = Boolean(config.apiKey && config.apiKey.trim());
@@ -1649,11 +1607,7 @@
           e.preventDefault();
           openSettings("api");
         });
-        renderCards(config.connections.map(conn => ({
-          conn,
-          rawRows: getDemoRows(),
-          error: ""
-        })), "demo");
+        renderCards(config.connections.map(conn => ({ conn, rawRows: getDemoRows(), error: "" })), "demo");
         return;
       }
 
@@ -1666,32 +1620,19 @@
         const durationMinutes = hasFilters ? 120 : 60;
 
         try {
-          const resp = await fetchWithTimeout(
-            buildRequestUrl(buildTargetUrl(conn.id, requestedLimit, durationMinutes)),
-            7000
-          );
+          const resp = await fetchWithTimeout(buildRequestUrl(buildTargetUrl(conn.id, requestedLimit, durationMinutes)), 7000);
           if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
           const data = await resp.json();
           if (data?.errorCode) throw new Error(`${data.errorText || "API Fehler"} (${data.errorCode})`);
-          const parsed = parseDepartures(data);
-          results.push({ conn, rawRows: parsed, error: "" });
+          results.push({ conn, rawRows: parseDepartures(data), error: "" });
         } catch (err) {
           errorCount++;
-          results.push({
-            conn,
-            rawRows: getDemoRows(),
-            error: err?.name === "AbortError" ? "Timeout (7s)" : (err?.message || String(err))
-          });
+          results.push({ conn, rawRows: getDemoRows(), error: err?.name === "AbortError" ? "Timeout (7s)" : (err?.message || String(err)) });
         }
       }
 
-      if (errorCount === 0) {
-        setBadge("live", "Live");
-        setBanner("");
-      } else {
-        setBadge("err", "API-Fehler");
-        setBanner(`<div class="banner-title">RMV API Abruf teilweise oder ganz fehlgeschlagen</div><div>Prüfe Stations-IDs und API-Key in den Einstellungen.</div>`);
-      }
+      if (errorCount === 0) { setBadge("live", "Live"); setBanner(""); }
+      else { setBadge("err", "API-Fehler"); setBanner(`<div class="banner-title">RMV API Abruf teilweise oder ganz fehlgeschlagen</div><div>Prüfe Stations-IDs und API-Key in den Einstellungen.</div>`); }
       renderCards(results, errorCount === config.connections.length ? "demo" : "live");
     }
 
@@ -1705,111 +1646,58 @@
               <span style="color:var(--muted);font-size:12px;">${escapeHtml(c.subtitle || "")} · ID ${escapeHtml(c.id)}</span>
             </div>
             <div class="conn-actions">
-              <button class="btn sm" data-up="${idx}" ${idx === 0 ? "disabled" : ""} title="Nach oben">↑</button>
-              <button class="btn sm" data-down="${idx}" ${idx === config.connections.length - 1 ? "disabled" : ""} title="Nach unten">↓</button>
+              <button class="btn sm" data-up="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
+              <button class="btn sm" data-down="${idx}" ${idx === config.connections.length - 1 ? "disabled" : ""}>↓</button>
               <button class="btn sm danger" data-del="${idx}" ${config.connections.length <= 1 ? "disabled" : ""}>Löschen</button>
             </div>
           </div>
-
           <div class="grid-2">
-            <div>
-              <label>Max. Abfahrten (1–100)</label>
-              <input type="number" min="1" max="100" data-max="${idx}" value="${escapeHtml(c.maxJourneys ?? 6)}" />
-            </div>
-            <div>
-              <label>Linien-Filter (Komma)</label>
-              <input type="text" data-lines="${idx}" value="${escapeHtml(c.lineFilter || "")}" placeholder="z. B. U1, S2" />
-            </div>
+            <div><label>Max. Abfahrten (1–100)</label><input type="number" min="1" max="100" data-max="${idx}" value="${escapeHtml(c.maxJourneys ?? 6)}" /></div>
+            <div><label>Linien-Filter (Komma)</label><input type="text" data-lines="${idx}" value="${escapeHtml(c.lineFilter || "")}" /></div>
           </div>
-          <div style="margin-top:8px;">
-            <label>Richtungs-Filter dauerhaft (Komma)</label>
-            <input type="text" data-dirs="${idx}" value="${escapeHtml(c.directionFilter || "")}" placeholder="z. B. Hauptbahnhof, Offenbach" />
-          </div>
+          <div style="margin-top:8px;"><label>Richtungs-Filter dauerhaft (Komma)</label><input type="text" data-dirs="${idx}" value="${escapeHtml(c.directionFilter || "")}" /></div>
           <div class="grid-2" style="margin-top:8px;">
-            <div>
-              <label>Toggle Richtung A (optional)</label>
-              <input type="text" data-dir-a="${idx}" value="${escapeHtml(c.dirPresetA || "")}" placeholder="Auto-Erkennung" />
-            </div>
-            <div>
-              <label>Toggle Richtung B (optional)</label>
-              <input type="text" data-dir-b="${idx}" value="${escapeHtml(c.dirPresetB || "")}" placeholder="Auto-Erkennung" />
-            </div>
+            <div><label>Toggle Richtung A (optional)</label><input type="text" data-dir-a="${idx}" value="${escapeHtml(c.dirPresetA || "")}" /></div>
+            <div><label>Toggle Richtung B (optional)</label><input type="text" data-dir-b="${idx}" value="${escapeHtml(c.dirPresetB || "")}" /></div>
           </div>
-          <div class="conn-meta-note">Toggle A/B leer lassen = automatische Erkennung aus den Zielorten.</div>
         </div>
       `).join("");
 
-      list.querySelectorAll("[data-up]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const i = Number(btn.getAttribute("data-up"));
-          if (i <= 0) return;
-          [config.connections[i - 1], config.connections[i]] = [config.connections[i], config.connections[i - 1]];
-          saveConfig();
-          renderConnectionsList();
-        });
-      });
-
-      list.querySelectorAll("[data-down]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const i = Number(btn.getAttribute("data-down"));
-          if (i >= config.connections.length - 1) return;
-          [config.connections[i], config.connections[i + 1]] = [config.connections[i + 1], config.connections[i]];
-          saveConfig();
-          renderConnectionsList();
-        });
-      });
-
-      list.querySelectorAll("[data-del]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const i = Number(btn.getAttribute("data-del"));
-          if (config.connections.length <= 1) return;
-          config.connections.splice(i, 1);
-          saveConfig();
-          renderConnectionsList();
-        });
-      });
-
-      list.querySelectorAll("[data-max]").forEach(inp => {
-        inp.addEventListener("change", () => {
-          const i = Number(inp.getAttribute("data-max"));
-          const val = clampJourneys(inp.value, 6);
-          inp.value = String(val);
-          config.connections[i].maxJourneys = val;
-          saveConfig();
-        });
-      });
-
-      list.querySelectorAll("[data-lines]").forEach(inp => {
-        inp.addEventListener("change", () => {
-          const i = Number(inp.getAttribute("data-lines"));
-          config.connections[i].lineFilter = inp.value.trim();
-          saveConfig();
-        });
-      });
-
-      list.querySelectorAll("[data-dirs]").forEach(inp => {
-        inp.addEventListener("change", () => {
-          const i = Number(inp.getAttribute("data-dirs"));
-          config.connections[i].directionFilter = inp.value.trim();
-          saveConfig();
-        });
-      });
-
-      list.querySelectorAll("[data-dir-a]").forEach(inp => {
-        inp.addEventListener("change", () => {
-          const i = Number(inp.getAttribute("data-dir-a"));
-          config.connections[i].dirPresetA = inp.value.trim();
-          saveConfig();
-        });
-      });
-
-      list.querySelectorAll("[data-dir-b]").forEach(inp => {
-        inp.addEventListener("change", () => {
-          const i = Number(inp.getAttribute("data-dir-b"));
-          config.connections[i].dirPresetB = inp.value.trim();
-          saveConfig();
-        });
-      });
+      list.querySelectorAll("[data-up]").forEach(btn => btn.addEventListener("click", () => {
+        const i = Number(btn.getAttribute("data-up"));
+        if (i <= 0) return;
+        [config.connections[i - 1], config.connections[i]] = [config.connections[i], config.connections[i - 1]];
+        saveConfig(); renderConnectionsList();
+      }));
+      list.querySelectorAll("[data-down]").forEach(btn => btn.addEventListener("click", () => {
+        const i = Number(btn.getAttribute("data-down"));
+        if (i >= config.connections.length - 1) return;
+        [config.connections[i], config.connections[i + 1]] = [config.connections[i + 1], config.connections[i]];
+        saveConfig(); renderConnectionsList();
+      }));
+      list.querySelectorAll("[data-del]").forEach(btn => btn.addEventListener("click", () => {
+        const i = Number(btn.getAttribute("data-del"));
+        if (config.connections.length <= 1) return;
+        config.connections.splice(i, 1);
+        saveConfig(); renderConnectionsList();
+      }));
+      list.querySelectorAll("[data-max]").forEach(inp => inp.addEventListener("change", () => {
+        const i = Number(inp.getAttribute("data-max"));
+        const val = clampJourneys(inp.value, 6);
+        inp.value = String(val); config.connections[i].maxJourneys = val; saveConfig();
+      }));
+      list.querySelectorAll("[data-lines]").forEach(inp => inp.addEventListener("change", () => {
+        config.connections[Number(inp.getAttribute("data-lines"))].lineFilter = inp.value.trim(); saveConfig();
+      }));
+      list.querySelectorAll("[data-dirs]").forEach(inp => inp.addEventListener("change", () => {
+        config.connections[Number(inp.getAttribute("data-dirs"))].directionFilter = inp.value.trim(); saveConfig();
+      }));
+      list.querySelectorAll("[data-dir-a]").forEach(inp => inp.addEventListener("change", () => {
+        config.connections[Number(inp.getAttribute("data-dir-a"))].dirPresetA = inp.value.trim(); saveConfig();
+      }));
+      list.querySelectorAll("[data-dir-b]").forEach(inp => inp.addEventListener("change", () => {
+        config.connections[Number(inp.getAttribute("data-dir-b"))].dirPresetB = inp.value.trim(); saveConfig();
+      }));
     }
 
     function openSettings(tab = "connections") {
@@ -1827,70 +1715,34 @@
       document.getElementById("tab-api").classList.toggle("hidden", tab !== "api");
     }
 
-    document.getElementById("expandAllBtn").addEventListener("click", () => {
-      config.connections.forEach(c => { c.collapsed = false; });
-      saveConfig();
-      renderCards(lastLoadedState.items, lastLoadedState.mode);
-    });
-
-    document.getElementById("collapseAllBtn").addEventListener("click", () => {
-      config.connections.forEach(c => { c.collapsed = true; });
-      saveConfig();
-      renderCards(lastLoadedState.items, lastLoadedState.mode);
-    });
-
+    document.getElementById("expandAllBtn").addEventListener("click", () => { config.connections.forEach(c => { c.collapsed = false; }); saveConfig(); renderCards(lastLoadedState.items, lastLoadedState.mode); });
+    document.getElementById("collapseAllBtn").addEventListener("click", () => { config.connections.forEach(c => { c.collapsed = true; }); saveConfig(); renderCards(lastLoadedState.items, lastLoadedState.mode); });
     document.getElementById("settingsBtn").addEventListener("click", () => openSettings("connections"));
-    document.getElementById("closeSettingsBtn").addEventListener("click", () => {
-      document.getElementById("settingsModal").classList.remove("open");
-      loadAll(false);
-    });
+    document.getElementById("closeSettingsBtn").addEventListener("click", () => { document.getElementById("settingsModal").classList.remove("open"); loadAll(false); });
     document.getElementById("refreshBtn").addEventListener("click", () => loadAll(true));
-
     document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
-
     document.getElementById("stationSearchBtn").addEventListener("click", runStationSearch);
-    document.getElementById("stationSearchInput").addEventListener("keydown", e => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        runStationSearch();
-      }
-    });
+    document.getElementById("stationSearchInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runStationSearch(); } });
 
     document.getElementById("exportJsonBtn").addEventListener("click", () => {
-      const jsonStr = JSON.stringify(buildExportPayload(), null, 2);
-      document.getElementById("ioJsonTextarea").value = jsonStr;
+      document.getElementById("ioJsonTextarea").value = JSON.stringify(buildExportPayload(), null, 2);
       setIoStatus(`${config.connections.length} Verbindungen exportiert.`, "ok");
     });
 
     document.getElementById("copyJsonBtn").addEventListener("click", async () => {
       const area = document.getElementById("ioJsonTextarea");
-      if (!area.value.trim()) {
-        area.value = JSON.stringify(buildExportPayload(), null, 2);
-      }
-      try {
-        await navigator.clipboard.writeText(area.value);
-        setIoStatus("JSON in die Zwischenablage kopiert.", "ok");
-      } catch (_) {
-        area.select();
-        document.execCommand("copy");
-        setIoStatus("JSON markiert/kopiert.", "ok");
-      }
+      if (!area.value.trim()) area.value = JSON.stringify(buildExportPayload(), null, 2);
+      try { await navigator.clipboard.writeText(area.value); setIoStatus("JSON in die Zwischenablage kopiert.", "ok"); }
+      catch (_) { area.select(); document.execCommand("copy"); setIoStatus("JSON markiert/kopiert.", "ok"); }
     });
 
     document.getElementById("downloadJsonBtn").addEventListener("click", () => {
-      const jsonStr = document.getElementById("ioJsonTextarea").value.trim()
-        || JSON.stringify(buildExportPayload(), null, 2);
-      document.getElementById("ioJsonTextarea").value = jsonStr;
+      const jsonStr = document.getElementById("ioJsonTextarea").value.trim() || JSON.stringify(buildExportPayload(), null, 2);
       const blob = new Blob([jsonStr], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      const stamp = new Date().toISOString().slice(0, 10);
-      a.href = url;
-      a.download = `rmv-verbindungen-${stamp}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      a.href = url; a.download = `rmv-verbindungen-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
       setIoStatus("JSON-Datei heruntergeladen.", "ok");
     });
 
@@ -1898,41 +1750,22 @@
       const file = e.target.files?.[0];
       if (!file) return;
       try {
-        const text = await file.text();
-        document.getElementById("ioJsonTextarea").value = text;
+        document.getElementById("ioJsonTextarea").value = await file.text();
         setIoStatus(`Datei "${file.name}" geladen. Jetzt Ersetzen oder Anhängen wählen.`, "ok");
-      } catch (err) {
-        setIoStatus(`Datei konnte nicht gelesen werden: ${err?.message || err}`, "err");
-      } finally {
-        e.target.value = "";
-      }
+      } catch (err) { setIoStatus(`Datei konnte nicht gelesen werden: ${err?.message || err}`, "err"); }
+      finally { e.target.value = ""; }
     });
 
     function applyImport(appendMode) {
       const raw = document.getElementById("ioJsonTextarea").value.trim();
-      if (!raw) {
-        setIoStatus("Bitte zuerst JSON einfügen oder eine Datei laden.", "err");
-        return;
-      }
+      if (!raw) { setIoStatus("Bitte zuerst JSON einfügen oder eine Datei laden.", "err"); return; }
       try {
         const imported = parseImportedConnections(raw);
-        if (appendMode) {
-          config.connections = [...config.connections, ...imported.connections];
-        } else {
-          config.connections = imported.connections;
-          if (imported.title) config.title = imported.title;
-        }
-        saveConfig();
-        renderConnectionsList();
-        setIoStatus(
-          appendMode
-            ? `${imported.connections.length} Verbindungen angehängt (gesamt: ${config.connections.length}).`
-            : `${imported.connections.length} Verbindungen importiert und ersetzt.`,
-          "ok"
-        );
-      } catch (err) {
-        setIoStatus(`Import fehlgeschlagen: ${err?.message || err}`, "err");
-      }
+        if (appendMode) config.connections = [...config.connections, ...imported.connections];
+        else { config.connections = imported.connections; if (imported.title) config.title = imported.title; }
+        saveConfig(); renderConnectionsList();
+        setIoStatus(appendMode ? `${imported.connections.length} Verbindungen angehängt.` : `${imported.connections.length} Verbindungen importiert.`, "ok");
+      } catch (err) { setIoStatus(`Import fehlgeschlagen: ${err?.message || err}`, "err"); }
     }
 
     document.getElementById("importReplaceBtn").addEventListener("click", () => applyImport(false));
@@ -1946,27 +1779,28 @@
     });
 
     document.getElementById("addConnBtn").addEventListener("click", () => {
-      const title = document.getElementById("connTitle").value.trim();
+      const titleEl = document.getElementById("connTitle");
+      const title = titleEl.value.trim();
       const subtitle = document.getElementById("connSubtitle").value.trim();
       const id = document.getElementById("connId").value.trim();
-      const maxJourneys = clampJourneys(document.getElementById("connMax").value, 6);
-      const lineFilter = document.getElementById("connLineFilter").value.trim();
-      const directionFilter = document.getElementById("connDirFilter").value.trim();
-      const dirPresetA = document.getElementById("connDirA").value.trim();
-      const dirPresetB = document.getElementById("connDirB").value.trim();
       if (!title || !id) return;
-      config.connections.push({ id, title, subtitle, maxJourneys, lineFilter, directionFilter, dirPresetA, dirPresetB, activeDirMode: "all", activeTransportMode: "all", collapsed: true });
+      const lat = Number(titleEl.dataset.lat);
+      const lon = Number(titleEl.dataset.lon);
+      config.connections.push({
+        id, title, subtitle,
+        maxJourneys: clampJourneys(document.getElementById("connMax").value, 6),
+        lineFilter: document.getElementById("connLineFilter").value.trim(),
+        directionFilter: document.getElementById("connDirFilter").value.trim(),
+        dirPresetA: document.getElementById("connDirA").value.trim(),
+        dirPresetB: document.getElementById("connDirB").value.trim(),
+        activeDirMode: "all", activeTransportMode: "all", collapsed: true,
+        lat: Number.isFinite(lat) ? lat : null,
+        lon: Number.isFinite(lon) ? lon : null
+      });
       saveConfig();
-      document.getElementById("connTitle").value = "";
+      titleEl.value = ""; titleEl.dataset.lat = ""; titleEl.dataset.lon = "";
       document.getElementById("connSubtitle").value = "";
       document.getElementById("connId").value = "";
-      document.getElementById("connMax").value = "6";
-      document.getElementById("connLineFilter").value = "";
-      document.getElementById("connDirFilter").value = "";
-      document.getElementById("connDirA").value = "";
-      document.getElementById("connDirB").value = "";
-      document.getElementById("stationSearchInput").value = "";
-      renderStationSearchResults([], "Treffer füllen die Felder unten automatisch aus.");
       renderConnectionsList();
     });
 
@@ -1980,20 +1814,13 @@
     document.getElementById("testApiBtn").addEventListener("click", async () => {
       config.apiKey = document.getElementById("apiKeyInput").value.trim();
       saveConfig();
-
       const diag = document.getElementById("diagBox");
-      diag.classList.remove("hidden");
-      diag.textContent = "Teste Verbindung …";
-
+      diag.classList.remove("hidden"); diag.textContent = "Teste Verbindung …";
       try {
-        const target = buildTargetUrl(config.connections[0]?.id || "3000001", 2);
-        const reqUrl = buildRequestUrl(target);
+        const reqUrl = buildRequestUrl(buildTargetUrl(config.connections[0]?.id || "3000001", 2));
         const resp = await fetchWithTimeout(reqUrl, 7000);
-        const text = await resp.text();
-        diag.textContent = `HTTP ${resp.status}\nURL: ${reqUrl.replace(/accessId=[^&]+/, "accessId=***")}\nAntwort: ${text.slice(0, 280)}`;
-      } catch (err) {
-        diag.textContent = `Fehler: ${err?.name || "Error"}: ${err?.message || String(err)}`;
-      }
+        diag.textContent = `HTTP ${resp.status}\nAntwort: ${(await resp.text()).slice(0, 280)}`;
+      } catch (err) { diag.textContent = `Fehler: ${err?.message || String(err)}`; }
     });
 
     loadAll(false);
