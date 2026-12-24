@@ -818,7 +818,7 @@
         <div class="field">
           <label for="alarmLeadInput">Swipe-Alarm Vorlaufzeit (Minuten vor Abfahrt)</label>
           <input id="alarmLeadInput" type="number" min="1" max="30" step="1" value="5" />
-          <div class="field-hint">Standard: 5 Minuten. Legt beim Swipe nach rechts den Wecker über „RMV Alarm“ entsprechend früher.</div>
+          <div class="field-hint">Standard: 5 Minuten. Ist die nächste Abfahrt zu knapp, wird automatisch die nächste passende Abfahrt gewählt.</div>
         </div>
 
         <div class="field">
@@ -1509,14 +1509,27 @@
       return `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}&input=text&text=${encodeURIComponent(String(mins))}`;
     }
 
+    function findNextAlarmDeparture(candidateRows, leadMin) {
+      const validRows = (candidateRows || []).filter(r => !r.cancelled && Number.isFinite(Number(r.min)));
+      if (!validRows.length) return { status: "empty" };
+
+      const skippedCount = validRows.filter(r => Number(r.min) <= leadMin).length;
+      const target = validRows.find(r => Number(r.min) > leadMin);
+      if (!target) {
+        return { status: "too_close", earliest: validRows[0], count: validRows.length };
+      }
+      return { status: "ok", row: target, skippedCount };
+    }
+
     function triggerShortcutAlarm(cardIdx) {
       const item = lastLoadedState.items[cardIdx];
       if (!item) return;
 
       const leadMin = getAlarmLeadMinutes();
       const view = applyConnectionFilters(item.rawRows, item.conn);
-      const next = view.rows.find(r => !r.cancelled) || view.rows[0];
-      if (!next) {
+      const match = findNextAlarmDeparture(view.allActiveRows, leadMin);
+
+      if (match.status === "empty") {
         alarmInfoByStationId.set(item.conn.id, {
           error: true,
           text: "Keine anstehende Abfahrt für einen Alarm gefunden."
@@ -1525,25 +1538,28 @@
         return;
       }
 
-      const depMin = Number(next.min);
-      if (!Number.isFinite(depMin) || depMin <= leadMin) {
+      if (match.status === "too_close") {
         alarmInfoByStationId.set(item.conn.id, {
           error: true,
-          text: `${next.line} fährt schon in ${Math.max(0, depMin)} min (${next.time}) – kein ${leadMin}-Min-Vorab-Wecker nötig.`
+          text: `Alle geladenen Abfahrten sind unter ${leadMin} min (nächste: ${match.earliest.line} in ${Math.max(0, match.earliest.min)} min).`
         });
         renderCards(lastLoadedState.items, lastLoadedState.mode);
         return;
       }
 
-      const alarmInMin = depMin - leadMin;
+      const next = match.row;
+      const alarmInMin = Number(next.min) - leadMin;
       const targetTime = new Date(Date.now() + alarmInMin * 60000).toLocaleTimeString("de-DE", {
         hour: "2-digit",
         minute: "2-digit"
       });
       const shortcutUrl = buildShortcutAlarmUrl(alarmInMin);
+      const skipNote = match.skippedCount > 0
+        ? ` · ${match.skippedCount} frühere übersprungen`
+        : "";
 
       alarmInfoByStationId.set(item.conn.id, {
-        text: `⏰ Wecker in ${alarmInMin} min (um ${targetTime}) · ${next.line} um ${next.time}`,
+        text: `⏰ Wecker in ${alarmInMin} min (um ${targetTime}) · ${next.line} um ${next.time}${skipNote}`,
         shortcutUrl
       });
       renderCards(lastLoadedState.items, lastLoadedState.mode);
@@ -1666,7 +1682,7 @@
         const tokens = parseFilterList(toggle.filterB);
         activeRows = transportRows.filter(r => tokens.some(t => String(r.direction || "").toLowerCase().includes(t)));
       }
-      return { rows: activeRows.slice(0, maxJourneys), transport, toggle, activeMode: mode };
+      return { rows: activeRows.slice(0, maxJourneys), allActiveRows: activeRows, transport, toggle, activeMode: mode };
     }
 
     function parseDepartures(json) {
@@ -1730,12 +1746,14 @@
       return `<span class="card-preview"><strong>${escapeHtml(dep)}</strong> · ${escapeHtml(next.line)} → ${escapeHtml(compactLabel(next.direction))} (${tag})</span>`;
     }
 
-    function getSwipeHintText(rows) {
+    function getSwipeHintText(allActiveRows) {
       const leadMin = getAlarmLeadMinutes();
-      const next = rows.find(r => !r.cancelled) || rows[0];
-      if (!next) return "⏰ Keine Abfahrt für Alarm";
-      if (next.min <= leadMin) return `⏰ Fährt schon in ${next.min} min`;
-      return `⏰ Wecker in ${next.min - leadMin} min (${leadMin} min vorher)`;
+      const match = findNextAlarmDeparture(allActiveRows, leadMin);
+      if (match.status === "empty") return "⏰ Keine Abfahrt für Alarm";
+      if (match.status === "too_close") return `⏰ Alle Abfahrten unter ${leadMin} min`;
+      const next = match.row;
+      const skipTag = match.skippedCount > 0 ? ` · ${next.line} (${next.time})` : "";
+      return `⏰ Wecker in ${next.min - leadMin} min (${leadMin} min vorher)${skipTag}`;
     }
 
     function renderCards(items, mode) {
@@ -1807,7 +1825,7 @@
           : `<tr><td colspan="4" style="color:var(--muted);">Keine passenden Abfahrten gefunden.</td></tr>`;
 
         const errHtml = item.error ? `<div class="card-err">Fehler: ${escapeHtml(item.error)}</div>` : "";
-        const swipeHint = getSwipeHintText(rows);
+        const swipeHint = getSwipeHintText(view.allActiveRows);
 
         return `
           <div class="card-swipe-wrap" data-swipe-wrap="${idx}">
