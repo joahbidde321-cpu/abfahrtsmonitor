@@ -818,7 +818,7 @@
         <div class="field">
           <label for="alarmLeadInput">Swipe-Alarm Vorlaufzeit (Minuten vor Abfahrt)</label>
           <input id="alarmLeadInput" type="number" min="1" max="30" step="1" value="5" />
-          <div class="field-hint">Standard: 5 Minuten. Ist die nächste Abfahrt zu knapp, wird automatisch die nächste passende Abfahrt gewählt.</div>
+          <div class="field-hint">Standard: 5 Minuten. Bei eingeblendetem blauen GPS-Fußweg wird die Laufzeit automatisch addiert.</div>
         </div>
 
         <div class="field">
@@ -924,6 +924,18 @@
 
     function getAlarmLeadMinutes() {
       return clampAlarmLead(config?.alarmLeadMinutes, DEFAULT_ALARM_LEAD_MINUTES);
+    }
+
+    function getEffectiveAlarmLeadMinutes(stationId) {
+      const baseLead = getAlarmLeadMinutes();
+      const walk = walkInfoByStationId.get(stationId);
+      const hasWalkBox = Boolean(walk && !walk.error && !walk.loading && Number.isFinite(Number(walk.minutes)));
+      const walkMinutes = hasWalkBox ? Math.max(0, Math.round(Number(walk.minutes))) : 0;
+      return {
+        baseLead,
+        walkMinutes,
+        totalLead: baseLead + walkMinutes
+      };
     }
 
     function parseCoord(val) {
@@ -1491,6 +1503,7 @@
         const mapsUrl = `https://maps.apple.com/?saddr=${userLat},${userLon}&daddr=${stationCoords.lat},${stationCoords.lon}&dirflg=w`;
 
         walkInfoByStationId.set(conn.id, {
+          minutes: route.minutes,
           text: `🚶 ${formatDistance(route.meters)} · ~${route.minutes} min (${route.kind}, Koord.: ${stationCoords.source})`,
           mapsUrl
         });
@@ -1525,7 +1538,8 @@
       const item = lastLoadedState.items[cardIdx];
       if (!item) return;
 
-      const leadMin = getAlarmLeadMinutes();
+      const lead = getEffectiveAlarmLeadMinutes(item.conn.id);
+      const leadMin = lead.totalLead;
       const view = applyConnectionFilters(item.rawRows, item.conn);
       const match = findNextAlarmDeparture(view.allActiveRows, leadMin);
 
@@ -1539,9 +1553,12 @@
       }
 
       if (match.status === "too_close") {
+        const leadDesc = lead.walkMinutes > 0
+          ? `${lead.baseLead}+${lead.walkMinutes}=${leadMin} min`
+          : `${leadMin} min`;
         alarmInfoByStationId.set(item.conn.id, {
           error: true,
-          text: `Alle geladenen Abfahrten sind unter ${leadMin} min (nächste: ${match.earliest.line} in ${Math.max(0, match.earliest.min)} min).`
+          text: `Alle geladenen Abfahrten sind unter ${leadDesc} (nächste: ${match.earliest.line} in ${Math.max(0, match.earliest.min)} min).`
         });
         renderCards(lastLoadedState.items, lastLoadedState.mode);
         return;
@@ -1554,12 +1571,15 @@
         minute: "2-digit"
       });
       const shortcutUrl = buildShortcutAlarmUrl(alarmInMin);
+      const walkNote = lead.walkMinutes > 0
+        ? ` · inkl. ${lead.walkMinutes} min Fußweg`
+        : "";
       const skipNote = match.skippedCount > 0
         ? ` · ${match.skippedCount} frühere übersprungen`
         : "";
 
       alarmInfoByStationId.set(item.conn.id, {
-        text: `⏰ Wecker in ${alarmInMin} min (um ${targetTime}) · ${next.line} um ${next.time}${skipNote}`,
+        text: `⏰ Wecker in ${alarmInMin} min (um ${targetTime}) · ${next.line} um ${next.time}${walkNote}${skipNote}`,
         shortcutUrl
       });
       renderCards(lastLoadedState.items, lastLoadedState.mode);
@@ -1746,14 +1766,16 @@
       return `<span class="card-preview"><strong>${escapeHtml(dep)}</strong> · ${escapeHtml(next.line)} → ${escapeHtml(compactLabel(next.direction))} (${tag})</span>`;
     }
 
-    function getSwipeHintText(allActiveRows) {
-      const leadMin = getAlarmLeadMinutes();
+    function getSwipeHintText(allActiveRows, stationId) {
+      const lead = getEffectiveAlarmLeadMinutes(stationId);
+      const leadMin = lead.totalLead;
       const match = findNextAlarmDeparture(allActiveRows, leadMin);
+      const leadLabel = lead.walkMinutes > 0 ? `${lead.baseLead}+${lead.walkMinutes} min` : `${leadMin} min`;
       if (match.status === "empty") return "⏰ Keine Abfahrt für Alarm";
-      if (match.status === "too_close") return `⏰ Alle Abfahrten unter ${leadMin} min`;
+      if (match.status === "too_close") return `⏰ Alle Abfahrten unter ${leadLabel}`;
       const next = match.row;
       const skipTag = match.skippedCount > 0 ? ` · ${next.line} (${next.time})` : "";
-      return `⏰ Wecker in ${next.min - leadMin} min (${leadMin} min vorher)${skipTag}`;
+      return `⏰ Wecker in ${next.min - leadMin} min (${leadLabel} vorher)${skipTag}`;
     }
 
     function renderCards(items, mode) {
@@ -1825,7 +1847,7 @@
           : `<tr><td colspan="4" style="color:var(--muted);">Keine passenden Abfahrten gefunden.</td></tr>`;
 
         const errHtml = item.error ? `<div class="card-err">Fehler: ${escapeHtml(item.error)}</div>` : "";
-        const swipeHint = getSwipeHintText(view.allActiveRows);
+        const swipeHint = getSwipeHintText(view.allActiveRows, item.conn.id);
 
         return `
           <div class="card-swipe-wrap" data-swipe-wrap="${idx}">
@@ -2010,7 +2032,7 @@
     async function loadAll(forceAux = false) {
       const leadMin = getAlarmLeadMinutes();
       document.getElementById("appTitle").textContent = config.title || "Frankfurt Abfahrten";
-      document.getElementById("metaLine").textContent = `Stand: ${new Date().toLocaleString("de-DE")} · Swipe rechts: ${leadMin}-Min-Alarm · Gedrückt halten: GPS-Fußweg`;
+      document.getElementById("metaLine").textContent = `Stand: ${new Date().toLocaleString("de-DE")} · Swipe rechts: ${leadMin}-Min-Alarm (+Fußweg) · Gedrückt halten: GPS-Fußweg`;
       syncAuxVisibility();
       loadWeather(forceAux);
       loadSp500(forceAux);
