@@ -377,6 +377,18 @@
       color: #fde68a;
     }
 
+    .chain-note.later {
+      border-color: rgba(59, 130, 246, 0.42);
+      background: rgba(59, 130, 246, 0.13);
+      color: #dbeafe;
+      cursor: pointer;
+    }
+
+    .chain-note.later:hover {
+      border-color: rgba(96, 165, 250, 0.7);
+      background: rgba(59, 130, 246, 0.19);
+    }
+
     .chain-note.miss {
       border-color: rgba(239, 68, 68, 0.38);
       background: rgba(127, 29, 29, 0.22);
@@ -1210,6 +1222,8 @@
     const SHORTCUT_NAME = "RMV Alarm";
     const FETCH_TIMEOUT_MS = 12000;
     const TIGHT_BUFFER_MIN = 2;
+    const LONG_BUFFER_HINT_MIN = 5;
+    const MIN_SAFE_LATER_BUFFER_MIN = 3;
 
     const MAX_DISPLAY_JOURNEYS = 100;
     const FIXED_PROXY_MODE = "custom";
@@ -1348,6 +1362,20 @@
         schedTime: row.schedTime || "",
         line: row.line,
         direction: row.direction,
+        targetEpochMs: Date.now() + offsetMin * 60000
+      });
+      rerenderFromState();
+    }
+
+    function applySpecificChainStepLock(groupId, connUid, depTime, depMin, line, direction, schedTime = "") {
+      const grp = config.groups.find(g => g.id === groupId);
+      if (!grp || grp.mode !== "chain") return;
+      const offsetMin = Math.max(0, Number(depMin) || 0);
+      setGroupChainLock(groupId, connUid, {
+        time: depTime,
+        schedTime: schedTime || "",
+        line,
+        direction: direction || "",
         targetEpochMs: Date.now() + offsetMin * 60000
       });
       rerenderFromState();
@@ -2592,6 +2620,86 @@
       };
     }
 
+    function evaluateLaterStartAlternative(grp, groupConns, byUid, primarySteps) {
+      if (grp.mode !== "chain" || groupConns.length < 2) return null;
+      if (getGroupChainLock(grp.id)) return null;
+
+      const firstConn = groupConns[0];
+      const lastConn = groupConns[groupConns.length - 1];
+      const primaryFirst = primarySteps.get(firstConn.uid);
+      const primaryLast = primarySteps.get(lastConn.uid);
+
+      if (!primaryFirst?.row || !primaryLast?.row) return null;
+
+      const hasLongWait = groupConns.slice(1).some(c => {
+        const s = primarySteps.get(c.uid);
+        return s && Number.isFinite(s.bufferMin) && s.bufferMin >= LONG_BUFFER_HINT_MIN;
+      });
+      if (!hasLongWait) return null;
+
+      const firstEntry = byUid.get(firstConn.uid);
+      if (!firstEntry) return null;
+
+      const view = applyConnectionFilters(firstEntry.rawRows, firstConn);
+      const candidates = (view.allActiveRows || [])
+        .filter(r => !r.cancelled && Number.isFinite(Number(r.min)) && Number(r.min) > Number(primaryFirst.row.min))
+        .slice(0, 4);
+
+      let best = null;
+
+      for (const cand of candidates) {
+        const targetEpochMs = Date.now() + Math.max(0, Number(cand.min)) * 60000;
+        const tempLock = {
+          connUid: firstConn.uid,
+          lock: {
+            time: cand.time,
+            schedTime: cand.schedTime || "",
+            line: cand.line,
+            direction: cand.direction,
+            targetEpochMs
+          }
+        };
+        const altSteps = simulateChainFromIndex(groupConns, byUid, grp.legMinutes || {}, 0, 0, tempLock);
+        const altLast = altSteps.get(lastConn.uid);
+        if (!altLast?.row) continue;
+
+        const sameFinalConnection =
+          altLast.row.time === primaryLast.row.time &&
+          normalizeLineToken(altLast.row.line) === normalizeLineToken(primaryLast.row.line);
+        if (!sameFinalConnection) continue;
+
+        let minBufferAlongChain = Infinity;
+        let allSafe = true;
+        for (let i = 1; i < groupConns.length; i++) {
+          const s = altSteps.get(groupConns[i].uid);
+          if (!s || !s.row || !Number.isFinite(s.bufferMin) || s.bufferMin < MIN_SAFE_LATER_BUFFER_MIN) {
+            allSafe = false;
+            break;
+          }
+          minBufferAlongChain = Math.min(minBufferAlongChain, s.bufferMin);
+        }
+        if (!allSafe) continue;
+
+        const laterByMin = Number(cand.min) - Number(primaryFirst.row.min);
+        if (laterByMin > 0) {
+          best = {
+            groupId: grp.id,
+            connUid: firstConn.uid,
+            stationLabel: shortStationLabel(firstConn.title),
+            depTime: cand.time,
+            schedTime: cand.schedTime || "",
+            depMin: cand.min,
+            line: cand.line,
+            direction: cand.direction || "",
+            laterByMin,
+            minBuffer: minBufferAlongChain
+          };
+        }
+      }
+
+      return best;
+    }
+
     function buildLockablePillHtml(groupId, connUid, cls, label, isLocked) {
       const title = isLocked
         ? "Fixierung lösen (klicken)"
@@ -2658,7 +2766,20 @@
           ? `<div class="chain-note ${alt.tightBuffer ? "tight" : ""}">⚡ Schneller: ${alt.walkMin}m zu Fuß → ${escapeHtml(alt.targetLabel)} (${escapeHtml(alt.line)} ${escapeHtml(alt.depTime)}) · Ziel ca. ${escapeHtml(alt.endTime)} (-${alt.savedMin}m)</div>`
           : "";
 
-        return `<div class="group-preview-list">${rowsHtml}</div>${altHtml}`;
+        const later = evaluateLaterStartAlternative(grp, groupConns, byUid, chainSteps);
+        const laterHtml = later
+          ? `<div class="chain-note later" role="button" tabindex="0"
+              data-apply-later-group="${escapeHtml(later.groupId)}"
+              data-apply-later-uid="${escapeHtml(later.connUid)}"
+              data-apply-later-time="${escapeHtml(later.depTime)}"
+              data-apply-later-sched="${escapeHtml(later.schedTime)}"
+              data-apply-later-min="${escapeHtml(later.depMin)}"
+              data-apply-later-line="${escapeHtml(later.line)}"
+              data-apply-later-dir="${escapeHtml(later.direction)}"
+              title="Antippen, um diese spätere Abfahrt zu fixieren">⏳ Später starten: ${escapeHtml(later.stationLabel)} ${escapeHtml(later.depTime)} (${escapeHtml(later.line)}) · +${later.laterByMin}m später los, min. ${later.minBuffer}m Puffer</div>`
+          : "";
+
+        return `<div class="group-preview-list">${rowsHtml}</div>${altHtml}${laterHtml}`;
       }
 
       const rowsHtml = groupConns.map(conn => {
@@ -2810,9 +2931,29 @@
         });
       });
 
+      area.querySelectorAll("[data-apply-later-group]").forEach(el => {
+        const applyFn = e => {
+          e.preventDefault();
+          e.stopPropagation();
+          applySpecificChainStepLock(
+            el.getAttribute("data-apply-later-group"),
+            el.getAttribute("data-apply-later-uid"),
+            el.getAttribute("data-apply-later-time"),
+            el.getAttribute("data-apply-later-min"),
+            el.getAttribute("data-apply-later-line"),
+            el.getAttribute("data-apply-later-dir"),
+            el.getAttribute("data-apply-later-sched")
+          );
+        };
+        el.addEventListener("click", applyFn);
+        el.addEventListener("keydown", e => {
+          if (e.key === "Enter" || e.key === " ") applyFn(e);
+        });
+      });
+
       area.querySelectorAll("[data-toggle-group]").forEach(el => {
         const toggleFn = e => {
-          if (e.target.closest("[data-lock-group]")) return;
+          if (e.target.closest("[data-lock-group]") || e.target.closest("[data-apply-later-group]")) return;
           const gid = el.getAttribute("data-toggle-group");
           const grp = config.groups.find(g => g.id === gid);
           if (!grp) return;
@@ -2822,7 +2963,7 @@
         el.addEventListener("click", toggleFn);
         el.addEventListener("keydown", e => {
           if (e.key === "Enter" || e.key === " ") {
-            if (e.target.closest("[data-lock-group]")) return;
+            if (e.target.closest("[data-lock-group]") || e.target.closest("[data-apply-later-group]")) return;
             e.preventDefault();
             toggleFn(e);
           }
