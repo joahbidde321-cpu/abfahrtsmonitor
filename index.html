@@ -229,13 +229,8 @@
       max-width: 100%;
     }
 
-    .group-preview-row.warn {
-      border-color: rgba(245, 158, 11, 0.45);
-    }
-
-    .group-preview-row.miss {
-      border-color: rgba(239, 68, 68, 0.42);
-    }
+    .group-preview-row.warn { border-color: rgba(245, 158, 11, 0.45); }
+    .group-preview-row.miss { border-color: rgba(239, 68, 68, 0.42); }
 
     .group-preview-station {
       color: var(--muted);
@@ -251,13 +246,8 @@
       flex-shrink: 0;
     }
 
-    .group-preview-row.warn strong {
-      color: #fbbf24;
-    }
-
-    .group-preview-row.miss strong {
-      color: #f87171;
-    }
+    .group-preview-row.warn strong { color: #fbbf24; }
+    .group-preview-row.miss strong { color: #f87171; }
 
     .group-preview-main {
       min-width: 0;
@@ -347,7 +337,6 @@
     }
 
     .card-swipe-wrap:last-child { margin-bottom: 0; }
-
     .card-swipe-wrap.swiping { border-color: rgba(59, 130, 246, 0.45); }
 
     .card-swipe-wrap.swipe-ready {
@@ -727,11 +716,7 @@
       cursor: pointer;
     }
 
-    .btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn.sm { padding: 6px 10px; font-size: 13px; border-radius: 9px; }
     .btn.danger { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
     .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -776,11 +761,7 @@
       color: var(--text);
     }
 
-    .group-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
+    .group-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 
     .group-chip {
       display: inline-flex;
@@ -823,12 +804,7 @@
       margin-bottom: 4px;
     }
 
-    .chain-suggest-status {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-
+    .chain-suggest-status { font-size: 12px; color: var(--muted); margin-top: 2px; }
     .chain-suggest-status.ok { color: #4ade80; }
     .chain-suggest-status.err { color: #fca5a5; }
 
@@ -1139,6 +1115,12 @@
     const STORAGE_KEY = "rmv_monitor_config_v4";
     const LEGACY_STORAGE_KEYS = ["rmv_monitor_config_v3", "rmv_monitor_config_v2"];
     const LEG_CACHE_KEY = "rmv_chain_leg_cache_v1";
+    const BOARD_CACHE_KEY = "rmv_board_cache_v1";
+    const QUOTA_STOP_KEY = "rmv_quota_blocked_until_v1";
+    const BOARD_CACHE_TTL_MS = 90 * 1000;
+    const QUOTA_STOP_DURATION_MS = 30 * 60 * 1000;
+    const POLL_INTERVAL_MS = 3 * 60 * 1000;
+
     const WEATHER_CACHE_KEY = "ffm_weather_cache_v1";
     const WEATHER_TTL_MS = 15 * 60 * 1000;
     const FRANKFURT_WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=50.1109&longitude=8.6821&current=temperature_2m,weather_code,is_day&timezone=Europe%2FBerlin";
@@ -1438,6 +1420,36 @@
       safeStorage.set(STORAGE_KEY, JSON.stringify(config));
     }
 
+    function loadBoardCache() {
+      try {
+        const raw = safeStorage.get(BOARD_CACHE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveBoardCache(cacheObj) {
+      try {
+        safeStorage.set(BOARD_CACHE_KEY, JSON.stringify(cacheObj));
+      } catch (_) {}
+    }
+
+    function getQuotaBlockedUntil() {
+      const val = Number(safeStorage.get(QUOTA_STOP_KEY) || 0);
+      return Number.isFinite(val) ? val : 0;
+    }
+
+    function setQuotaBlockedUntil(ts) {
+      safeStorage.set(QUOTA_STOP_KEY, String(Math.max(0, Number(ts) || 0)));
+    }
+
+    function isQuotaError(status, bodyText = "") {
+      if (status === 401 || status === 429) return true;
+      return /API_QUOTA|HARD_QUOTA_EXCEEDED|quota exceeded/i.test(String(bodyText || ""));
+    }
+
     function getOrderedGroupConnections(grp) {
       const members = config.connections.filter(c => c.groupIds.includes(grp.id));
       if (!Array.isArray(grp.chainOrder) || !grp.chainOrder.length) return members;
@@ -1577,10 +1589,7 @@
       renderGroupsList();
 
       const cache = loadLegCache();
-      let fromCacheCount = 0;
-      let fromApiCount = 0;
-      let fromCoordCount = 0;
-      let failedCount = 0;
+      let fromCacheCount = 0, fromApiCount = 0, fromCoordCount = 0, failedCount = 0;
 
       for (let i = 0; i < orderedConns.length - 1; i++) {
         const fromConn = orderedConns[i];
@@ -1624,9 +1633,7 @@
 
         if (resolvedMinutes !== null) {
           grp.legMinutes[fromConn.uid] = resolvedMinutes;
-          if (source === "rmv") {
-            cache[cacheKey] = { minutes: resolvedMinutes, savedAt: Date.now() };
-          }
+          if (source === "rmv") cache[cacheKey] = { minutes: resolvedMinutes, savedAt: Date.now() };
         }
       }
 
@@ -2220,7 +2227,7 @@
     }
 
     function buildCardPreview(rows, error, mode) {
-      if (error) return `<span class="card-preview warn"><strong>Fehler</strong> · ${escapeHtml(error)}</span>`;
+      if (error) return `<span class="card-preview warn"><strong>Hinweis</strong> · ${escapeHtml(error)}</span>`;
       const next = rows.find(r => !r.cancelled) || rows[0];
       if (!next) return `<span class="card-preview">Keine passenden Abfahrten</span>`;
       const dep = next.min === 0 && !next.cancelled ? "Jetzt" : `${next.min} min`;
@@ -2270,13 +2277,7 @@
             return;
           }
           const bufferMin = minStart > 0 ? Number(chosen.min) - minStart : null;
-          stepsByUid.set(conn.uid, {
-            status: "start",
-            row: chosen,
-            arrivalMin: null,
-            bufferMin,
-            legMinutes
-          });
+          stepsByUid.set(conn.uid, { status: "start", row: chosen, arrivalMin: null, bufferMin, legMinutes });
           earliestArrivalMin = Number(chosen.min) + legMinutes;
           return;
         }
@@ -2319,30 +2320,16 @@
           const station = escapeHtml(shortStationLabel(conn.title));
           const step = chainSteps.get(conn.uid);
           if (!step || step.status === "missing" || step.status === "unreached") {
-            return `
-              <div class="group-preview-row miss">
-                <span class="group-preview-station">${station}</span>
-                <span class="group-preview-main" style="color:var(--muted);">Wartet auf vorherigen Halt</span>
-                <span class="buffer-pill miss">Offen</span>
-              </div>`;
+            return `<div class="group-preview-row miss"><span class="group-preview-station">${station}</span><span class="group-preview-main" style="color:var(--muted);">Wartet auf vorherigen Halt</span><span class="buffer-pill miss">Offen</span></div>`;
           }
           if (step.status === "no_dep" || step.status === "no_connection") {
             const arrClock = Number.isFinite(step.arrivalMin) ? `ab ${formatClockFromOffset(step.arrivalMin)}` : "";
-            return `
-              <div class="group-preview-row miss">
-                <span class="group-preview-station">${station}</span>
-                <strong>Kein Anschluss</strong>
-                <span class="group-preview-main">${escapeHtml(arrClock)}</span>
-                <span class="buffer-pill miss">Verpasst</span>
-              </div>`;
+            return `<div class="group-preview-row miss"><span class="group-preview-station">${station}</span><strong>Kein Anschluss</strong><span class="group-preview-main">${escapeHtml(arrClock)}</span><span class="buffer-pill miss">Verpasst</span></div>`;
           }
           const r = step.row;
-          const timeLabel = idx === 0
-            ? (r.min === 0 && !r.cancelled ? "Jetzt" : `${r.min} min`)
-            : `${r.time} (in ${r.min}m)`;
+          const timeLabel = idx === 0 ? (r.min === 0 && !r.cancelled ? "Jetzt" : `${r.min} min`) : `${r.time} (in ${r.min}m)`;
           const main = `${r.line} → ${compactLabel(r.direction)}`;
-          let pillHtml = "";
-          let rowCls = "";
+          let pillHtml = "", rowCls = "";
           if (idx === 0) {
             pillHtml = step.bufferMin !== null
               ? `<span class="buffer-pill ${step.bufferMin < TIGHT_BUFFER_MIN ? "tight" : "ok"}">+${step.bufferMin}m Fußweg-Puffer</span>`
@@ -2352,39 +2339,22 @@
             rowCls = isTight ? "warn" : "";
             pillHtml = `<span class="buffer-pill ${isTight ? "tight" : "ok"}">+${step.bufferMin}m Puffer</span>`;
           }
-          return `
-            <div class="group-preview-row ${rowCls}">
-              <span class="group-preview-station">${station}</span>
-              <strong>${escapeHtml(timeLabel)}</strong>
-              <span class="group-preview-main">${escapeHtml(main)}</span>
-              ${pillHtml}
-            </div>`;
+          return `<div class="group-preview-row ${rowCls}"><span class="group-preview-station">${station}</span><strong>${escapeHtml(timeLabel)}</strong><span class="group-preview-main">${escapeHtml(main)}</span>${pillHtml}</div>`;
         }).join("");
-
         return `<div class="group-preview-list">${rowsHtml}</div>`;
       }
 
       const rowsHtml = groupConns.map(conn => {
         const entry = byUid.get(conn.uid);
         const station = escapeHtml(shortStationLabel(conn.title));
-        if (!entry) {
-          return `<div class="group-preview-row"><span class="group-preview-station">${station}</span><span class="group-preview-main" style="color:var(--muted);">–</span></div>`;
-        }
+        if (!entry) return `<div class="group-preview-row"><span class="group-preview-station">${station}</span><span class="group-preview-main" style="color:var(--muted);">–</span></div>`;
         const view = applyConnectionFilters(entry.rawRows, conn);
         const next = view.rows.find(r => !r.cancelled) || view.rows[0];
-        if (!next) {
-          return `<div class="group-preview-row"><span class="group-preview-station">${station}</span><span class="group-preview-main" style="color:var(--muted);">Keine passenden Abfahrten</span></div>`;
-        }
+        if (!next) return `<div class="group-preview-row"><span class="group-preview-station">${station}</span><span class="group-preview-main" style="color:var(--muted);">Keine passenden Abfahrten</span></div>`;
         const dep = next.min === 0 && !next.cancelled ? "Jetzt" : `${next.min} min`;
         const main = `${next.line} → ${compactLabel(next.direction)} (${tag})`;
-        return `
-          <div class="group-preview-row">
-            <span class="group-preview-station">${station}</span>
-            <strong>${escapeHtml(dep)}</strong>
-            <span class="group-preview-main">${escapeHtml(main)}</span>
-          </div>`;
+        return `<div class="group-preview-row"><span class="group-preview-station">${station}</span><strong>${escapeHtml(dep)}</strong><span class="group-preview-main">${escapeHtml(main)}</span></div>`;
       }).join("");
-
       return `<div class="group-preview-list">${rowsHtml}</div>`;
     }
 
@@ -2512,8 +2482,7 @@
           const grp = config.groups.find(g => g.id === gid);
           if (!grp) return;
           grp.collapsed = grp.collapsed !== true;
-          saveConfig();
-          rerenderFromState();
+          saveConfig(); rerenderFromState();
         });
       });
 
@@ -2578,8 +2547,7 @@
           const conn = config.connections.find(c => c.uid === uid);
           if (!conn) return;
           setCardCollapsedInGroup(conn, groupId, !isCardCollapsedInGroup(conn, groupId));
-          saveConfig();
-          rerenderFromState();
+          saveConfig(); rerenderFromState();
         });
       });
 
@@ -2624,12 +2592,10 @@
     }
 
     function getFetchSpec(conn) {
-      const isInChainGroup = config.groups.some(g => g.mode === "chain" && conn.groupIds.includes(g.id));
-      const hasFilters = Boolean(conn.lineFilter || conn.directionFilter);
       const productMask = deriveRmvProductBitmask(conn.lineFilter);
-      const requestedLimit = isInChainGroup ? 100 : (hasFilters ? 60 : Math.max(30, clampJourneys(conn.maxJourneys, 6)));
-      const durationMinutes = isInChainGroup ? 180 : (hasFilters ? 120 : 60);
-      const key = `${normalizeExtId(conn.id)}|${requestedLimit}|${durationMinutes}|${productMask}`;
+      const requestedLimit = 80;
+      const durationMinutes = 150;
+      const key = `${normalizeExtId(conn.id)}|${productMask}`;
       return { key, requestedLimit, durationMinutes, productMask };
     }
 
@@ -2638,12 +2604,34 @@
         return inFlightFetches.get(spec.key);
       }
       const promise = (async () => {
-        const resp = await fetchWithTimeout(buildRequestUrl(buildTargetUrl(conn.id, spec.requestedLimit, spec.durationMinutes, spec.productMask)), FETCH_TIMEOUT_MS);
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const data = await resp.json();
-        if (data?.errorCode) throw new Error(`${data.errorText || "API Fehler"} (${data.errorCode})`);
+        const resp = await fetchWithTimeout(
+          buildRequestUrl(buildTargetUrl(conn.id, spec.requestedLimit, spec.durationMinutes, spec.productMask)),
+          FETCH_TIMEOUT_MS
+        );
+        const rawText = await resp.text();
+        if (!resp.ok) {
+          const err = new Error(`HTTP ${resp.status}`);
+          err.isQuota = isQuotaError(resp.status, rawText);
+          throw err;
+        }
+        let data;
+        try {
+          data = JSON.parse(rawText);
+        } catch (_) {
+          throw new Error("Ungültige JSON-Antwort");
+        }
+        if (data?.errorCode) {
+          const err = new Error(`${data.errorText || "API Fehler"} (${data.errorCode})`);
+          err.isQuota = isQuotaError(resp.status, `${data.errorCode} ${data.errorText || ""}`);
+          throw err;
+        }
         const rows = parseDepartures(data);
-        lastGoodFetchByKey.set(spec.key, { rows, fetchedAt: Date.now() });
+        const fetchedAt = Date.now();
+        lastGoodFetchByKey.set(spec.key, { rows, fetchedAt });
+
+        const diskCache = loadBoardCache();
+        diskCache[spec.key] = { rows, fetchedAt };
+        saveBoardCache(diskCache);
         return rows;
       })().finally(() => {
         inFlightFetches.delete(spec.key);
@@ -2675,6 +2663,9 @@
         return;
       }
 
+      const diskCache = loadBoardCache();
+      const now = Date.now();
+
       const uniqueSpecs = new Map();
       for (const conn of config.connections) {
         const spec = getFetchSpec(conn);
@@ -2682,13 +2673,60 @@
       }
 
       const entries = [...uniqueSpecs.entries()];
+      let allFreshInCache = entries.length > 0;
+      for (const [key] of entries) {
+        const ramHit = lastGoodFetchByKey.get(key);
+        const diskHit = diskCache[key];
+        const best = (ramHit && (ramHit.fetchedAt || 0) >= (diskHit?.fetchedAt || 0)) ? ramHit : diskHit;
+        if (best?.rows?.length) {
+          lastGoodFetchByKey.set(key, best);
+          if (now - Number(best.fetchedAt || 0) >= BOARD_CACHE_TTL_MS) allFreshInCache = false;
+        } else {
+          allFreshInCache = false;
+        }
+      }
+
+      const quotaUntil = getQuotaBlockedUntil();
+      const quotaActive = now < quotaUntil;
+
+      if (quotaActive || (!forceAux && allFreshInCache)) {
+        for (const conn of config.connections) {
+          const spec = getFetchSpec(conn);
+          const cached = lastGoodFetchByKey.get(spec.key) || diskCache[spec.key];
+          if (cached?.rows?.length) {
+            const ageMin = Math.max(0, Math.round((now - Number(cached.fetchedAt || now)) / 60000));
+            byUid.set(conn.uid, {
+              conn,
+              rawRows: cached.rows,
+              error: quotaActive ? `Quota-Stopp · Cache (${ageMin} min alt)` : ""
+            });
+          } else {
+            byUid.set(conn.uid, { conn, rawRows: getDemoRows(), error: "Kein Cache vorhanden" });
+          }
+        }
+
+        if (quotaActive) {
+          const resumeClock = new Date(quotaUntil).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+          setBadge("err", "Quota-Stopp");
+          setBanner(`
+            <div class="banner-title">RMV-Kontingent pausiert (bis ca. ${escapeHtml(resumeClock)})</div>
+            <div>Automatische Abrufe sind gestoppt, um weitere 401/Quota-Fehler zu vermeiden. Letzter Cache-Stand wird angezeigt.</div>
+          `);
+        } else {
+          setBadge("live", "Live (Cache)");
+          setBanner("");
+        }
+
+        renderGroupedCards(byUid, "live");
+        return;
+      }
+
       const settled = await Promise.allSettled(
         entries.map(([, { conn, spec }]) => fetchDepartureBoardDeduped(conn, spec))
       );
 
       const resultsByKey = new Map();
-      let errorCount = 0;
-      let cachedFallbackCount = 0;
+      let errorCount = 0, quotaHit = false, cachedFallbackCount = 0;
 
       settled.forEach((outcome, idx) => {
         const [key] = entries[idx];
@@ -2696,8 +2734,9 @@
           resultsByKey.set(key, { rows: outcome.value, error: "" });
         } else {
           errorCount++;
+          if (outcome.reason?.isQuota) quotaHit = true;
           const errMsg = outcome.reason?.name === "AbortError" ? "Timeout (12s)" : (outcome.reason?.message || String(outcome.reason));
-          const cached = lastGoodFetchByKey.get(key);
+          const cached = lastGoodFetchByKey.get(key) || diskCache[key];
           if (cached?.rows?.length) {
             cachedFallbackCount++;
             resultsByKey.set(key, { rows: cached.rows, error: `${errMsg} · letzter Live-Stand` });
@@ -2707,6 +2746,10 @@
         }
       });
 
+      if (quotaHit) {
+        setQuotaBlockedUntil(Date.now() + QUOTA_STOP_DURATION_MS);
+      }
+
       for (const conn of config.connections) {
         const spec = getFetchSpec(conn);
         const res = resultsByKey.get(spec.key) || { rows: getDemoRows(), error: "" };
@@ -2714,8 +2757,16 @@
       }
 
       if (errorCount === 0) {
+        setQuotaBlockedUntil(0);
         setBadge("live", "Live");
         setBanner("");
+      } else if (quotaHit && cachedFallbackCount > 0) {
+        const resumeClock = new Date(getQuotaBlockedUntil()).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+        setBadge("err", "Quota-Stopp");
+        setBanner(`
+          <div class="banner-title">RMV-Kontingent erschöpft – Auto-Refresh pausiert bis ${escapeHtml(resumeClock)}</div>
+          <div>Es wird der gespeicherte Cache genutzt.</div>
+        `);
       } else if (cachedFallbackCount === errorCount) {
         setBadge("live", "Live (Cache)");
         setBanner(`<div class="banner-title">Teilweise Timeout/Fehler – letzter Live-Stand aktiv</div><div>${errorCount} eindeutige Station(en) konnten gerade nicht aktualisiert werden.</div>`);
@@ -2732,10 +2783,7 @@
       list.innerHTML = config.groups.map((g, idx) => {
         const orderedConns = getOrderedGroupConnections(g);
         const suggestInfo = suggestStatusByGroupId.get(g.id);
-        const suggestStatusHtml = suggestInfo
-          ? `<div class="chain-suggest-status ${suggestInfo.state || ""}">${escapeHtml(suggestInfo.text)}</div>`
-          : "";
-
+        const suggestStatusHtml = suggestInfo ? `<div class="chain-suggest-status ${suggestInfo.state || ""}">${escapeHtml(suggestInfo.text)}</div>` : "";
         const chainHtml = g.mode === "chain"
           ? `<div class="chain-step-list">
               <div class="chain-suggest-bar">
@@ -2746,182 +2794,66 @@
               ${orderedConns.map((c, stepIdx) => {
                 const isLast = stepIdx === orderedConns.length - 1;
                 const legVal = clampLegMinutes(g.legMinutes?.[c.uid], 5);
-                return `
-                  <div class="chain-step-row">
-                    <span class="chain-step-name">${stepIdx + 1}. ${escapeHtml(shortStationLabel(c.title))}</span>
-                    ${!isLast ? `<span style="font-size:11px;color:var(--muted);">→</span><input type="number" min="0" max="180" class="chain-leg-input" data-chain-leg="${idx}" data-leg-uid="${escapeHtml(c.uid)}" value="${legVal}" title="Fahrzeit zum nächsten Halt in Minuten" /><span style="font-size:11px;color:var(--muted);">min</span>` : `<span style="font-size:11px;color:var(--muted);">Ziel</span>`}
-                    <button class="btn sm" type="button" data-chain-up="${idx}" data-step-idx="${stepIdx}" ${stepIdx === 0 ? "disabled" : ""}>↑</button>
-                    <button class="btn sm" type="button" data-chain-down="${idx}" data-step-idx="${stepIdx}" ${isLast ? "disabled" : ""}>↓</button>
-                  </div>`;
+                return `<div class="chain-step-row"><span class="chain-step-name">${stepIdx + 1}. ${escapeHtml(shortStationLabel(c.title))}</span>${!isLast ? `<span style="font-size:11px;color:var(--muted);">→</span><input type="number" min="0" max="180" class="chain-leg-input" data-chain-leg="${idx}" data-leg-uid="${escapeHtml(c.uid)}" value="${legVal}" title="Fahrzeit zum nächsten Halt in Minuten" /><span style="font-size:11px;color:var(--muted);">min</span>` : `<span style="font-size:11px;color:var(--muted);">Ziel</span>`}<button class="btn sm" type="button" data-chain-up="${idx}" data-step-idx="${stepIdx}" ${stepIdx === 0 ? "disabled" : ""}>↑</button><button class="btn sm" type="button" data-chain-down="${idx}" data-step-idx="${stepIdx}" ${isLast ? "disabled" : ""}>↓</button></div>`;
               }).join("")}
             </div>`
           : "";
 
-        return `
-          <div class="group-cfg-box">
-            <div class="row">
-              <input type="text" value="${escapeHtml(g.name)}" data-group-rename="${idx}" style="flex:1;min-width:140px;" />
-              <select data-group-mode="${idx}" style="width:auto;min-width:138px;">
-                <option value="single" ${g.mode !== "chain" ? "selected" : ""}>Einzelstationen</option>
-                <option value="chain" ${g.mode === "chain" ? "selected" : ""}>Reisekette</option>
-              </select>
-              <button class="btn sm danger" type="button" data-group-del="${idx}" ${config.groups.length <= 1 ? "disabled" : ""}>Löschen</button>
-            </div>
-            ${chainHtml}
-          </div>`;
+        return `<div class="group-cfg-box"><div class="row"><input type="text" value="${escapeHtml(g.name)}" data-group-rename="${idx}" style="flex:1;min-width:140px;" /><select data-group-mode="${idx}" style="width:auto;min-width:138px;"><option value="single" ${g.mode !== "chain" ? "selected" : ""}>Einzelstationen</option><option value="chain" ${g.mode === "chain" ? "selected" : ""}>Reisekette</option></select><button class="btn sm danger" type="button" data-group-del="${idx}" ${config.groups.length <= 1 ? "disabled" : ""}>Löschen</button></div>${chainHtml}</div>`;
       }).join("");
 
-      list.querySelectorAll("[data-group-rename]").forEach(inp => {
-        inp.addEventListener("change", () => {
-          const i = Number(inp.getAttribute("data-group-rename"));
-          const val = inp.value.trim();
-          if (val) { config.groups[i].name = val; saveConfig(); renderConnectionsList(); renderNewConnGroupsBox(); }
-        });
-      });
-
-      list.querySelectorAll("[data-group-mode]").forEach(sel => {
-        sel.addEventListener("change", () => {
-          const i = Number(sel.getAttribute("data-group-mode"));
-          config.groups[i].mode = sel.value === "chain" ? "chain" : "single";
-          saveConfig(); renderGroupsList();
-        });
-      });
-
-      list.querySelectorAll("[data-chain-suggest]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          suggestChainLegTimes(Number(btn.getAttribute("data-chain-suggest")));
-        });
-      });
-
-      list.querySelectorAll("[data-chain-leg]").forEach(inp => {
-        inp.addEventListener("change", () => {
-          const gIdx = Number(inp.getAttribute("data-chain-leg"));
-          const uid = inp.getAttribute("data-leg-uid");
-          const val = clampLegMinutes(inp.value, 5);
-          inp.value = String(val);
-          if (!config.groups[gIdx].legMinutes) config.groups[gIdx].legMinutes = {};
-          config.groups[gIdx].legMinutes[uid] = val;
-          saveConfig();
-        });
-      });
-
-      list.querySelectorAll("[data-chain-up]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const gIdx = Number(btn.getAttribute("data-chain-up"));
-          const sIdx = Number(btn.getAttribute("data-step-idx"));
-          if (sIdx <= 0) return;
-          const order = getOrderedGroupConnections(config.groups[gIdx]).map(c => c.uid);
-          [order[sIdx - 1], order[sIdx]] = [order[sIdx], order[sIdx - 1]];
-          config.groups[gIdx].chainOrder = order;
-          saveConfig(); renderGroupsList();
-        });
-      });
-
-      list.querySelectorAll("[data-chain-down]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const gIdx = Number(btn.getAttribute("data-chain-down"));
-          const sIdx = Number(btn.getAttribute("data-step-idx"));
-          const order = getOrderedGroupConnections(config.groups[gIdx]).map(c => c.uid);
-          if (sIdx >= order.length - 1) return;
-          [order[sIdx], order[sIdx + 1]] = [order[sIdx + 1], order[sIdx]];
-          config.groups[gIdx].chainOrder = order;
-          saveConfig(); renderGroupsList();
-        });
-      });
-
-      list.querySelectorAll("[data-group-del]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const i = Number(btn.getAttribute("data-group-del"));
-          if (config.groups.length <= 1) return;
-          const removedId = config.groups[i].id;
-          config.groups.splice(i, 1);
-          const fallbackId = config.groups[0].id;
-          for (const conn of config.connections) {
-            conn.groupIds = conn.groupIds.filter(gid => gid !== removedId);
-            if (!conn.groupIds.length) conn.groupIds = [fallbackId];
-          }
-          saveConfig(); renderGroupsList(); renderConnectionsList(); renderNewConnGroupsBox();
-        });
-      });
+      list.querySelectorAll("[data-group-rename]").forEach(inp => inp.addEventListener("change", () => {
+        const i = Number(inp.getAttribute("data-group-rename")); const val = inp.value.trim();
+        if (val) { config.groups[i].name = val; saveConfig(); renderConnectionsList(); renderNewConnGroupsBox(); }
+      }));
+      list.querySelectorAll("[data-group-mode]").forEach(sel => sel.addEventListener("change", () => {
+        const i = Number(sel.getAttribute("data-group-mode")); config.groups[i].mode = sel.value === "chain" ? "chain" : "single"; saveConfig(); renderGroupsList();
+      }));
+      list.querySelectorAll("[data-chain-suggest]").forEach(btn => btn.addEventListener("click", () => suggestChainLegTimes(Number(btn.getAttribute("data-chain-suggest")))));
+      list.querySelectorAll("[data-chain-leg]").forEach(inp => inp.addEventListener("change", () => {
+        const gIdx = Number(inp.getAttribute("data-chain-leg")); const uid = inp.getAttribute("data-leg-uid"); const val = clampLegMinutes(inp.value, 5);
+        inp.value = String(val); if (!config.groups[gIdx].legMinutes) config.groups[gIdx].legMinutes = {}; config.groups[gIdx].legMinutes[uid] = val; saveConfig();
+      }));
+      list.querySelectorAll("[data-chain-up]").forEach(btn => btn.addEventListener("click", () => {
+        const gIdx = Number(btn.getAttribute("data-chain-up")); const sIdx = Number(btn.getAttribute("data-step-idx")); if (sIdx <= 0) return;
+        const order = getOrderedGroupConnections(config.groups[gIdx]).map(c => c.uid); [order[sIdx - 1], order[sIdx]] = [order[sIdx], order[sIdx - 1]];
+        config.groups[gIdx].chainOrder = order; saveConfig(); renderGroupsList();
+      }));
+      list.querySelectorAll("[data-chain-down]").forEach(btn => btn.addEventListener("click", () => {
+        const gIdx = Number(btn.getAttribute("data-chain-down")); const sIdx = Number(btn.getAttribute("data-step-idx"));
+        const order = getOrderedGroupConnections(config.groups[gIdx]).map(c => c.uid); if (sIdx >= order.length - 1) return;
+        [order[sIdx], order[sIdx + 1]] = [order[sIdx + 1], order[sIdx]]; config.groups[gIdx].chainOrder = order; saveConfig(); renderGroupsList();
+      }));
+      list.querySelectorAll("[data-group-del]").forEach(btn => btn.addEventListener("click", () => {
+        const i = Number(btn.getAttribute("data-group-del")); if (config.groups.length <= 1) return;
+        const removedId = config.groups[i].id; config.groups.splice(i, 1); const fallbackId = config.groups[0].id;
+        for (const conn of config.connections) { conn.groupIds = conn.groupIds.filter(gid => gid !== removedId); if (!conn.groupIds.length) conn.groupIds = [fallbackId]; }
+        saveConfig(); renderGroupsList(); renderConnectionsList(); renderNewConnGroupsBox();
+      }));
     }
 
     function renderNewConnGroupsBox() {
       const box = document.getElementById("newConnGroupsBox");
       if (!box) return;
-      box.innerHTML = config.groups.map((g, idx) => `
-        <label class="group-chip">
-          <input type="checkbox" data-new-conn-group="${escapeHtml(g.id)}" ${idx === 0 ? "checked" : ""} />
-          <span>${escapeHtml(g.name)}</span>
-        </label>
-      `).join("");
+      box.innerHTML = config.groups.map((g, idx) => `<label class="group-chip"><input type="checkbox" data-new-conn-group="${escapeHtml(g.id)}" ${idx === 0 ? "checked" : ""} /><span>${escapeHtml(g.name)}</span></label>`).join("");
     }
 
     function renderConnectionsList() {
       const list = document.getElementById("connectionsList");
       list.innerHTML = config.connections.map((c, idx) => {
-        const chipsHtml = config.groups.map(g => {
-          const checked = c.groupIds.includes(g.id) ? "checked" : "";
-          return `<label class="group-chip"><input type="checkbox" data-conn-group-idx="${idx}" data-group-id="${escapeHtml(g.id)}" ${checked} /><span>${escapeHtml(g.name)}</span></label>`;
-        }).join("");
-
-        return `
-          <div class="conn-card">
-            <div class="conn-top">
-              <div>
-                <strong>${escapeHtml(c.title)}</strong><br/>
-                <span style="color:var(--muted);font-size:12px;">${escapeHtml(c.subtitle || "")} · ID ${escapeHtml(c.id)}</span>
-              </div>
-              <div class="conn-actions">
-                <button class="btn sm" data-up="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
-                <button class="btn sm" data-down="${idx}" ${idx === config.connections.length - 1 ? "disabled" : ""}>↓</button>
-                <button class="btn sm danger" data-del="${idx}" ${config.connections.length <= 1 ? "disabled" : ""}>Löschen</button>
-              </div>
-            </div>
-            <div class="field"><label>Gruppen</label><div class="group-chips">${chipsHtml}</div></div>
-            <div class="grid-2">
-              <div><label>Max. Abfahrten (1–100)</label><input type="number" min="1" max="100" data-max="${idx}" value="${escapeHtml(c.maxJourneys ?? 6)}" /></div>
-              <div><label>Linien-Filter (Komma)</label><input type="text" data-lines="${idx}" value="${escapeHtml(c.lineFilter || "")}" /></div>
-            </div>
-            <div style="margin-top:8px;"><label>Richtungs-Filter dauerhaft (Komma)</label><input type="text" data-dirs="${idx}" value="${escapeHtml(c.directionFilter || "")}" /></div>
-            <div class="grid-2" style="margin-top:8px;">
-              <div><label>Toggle Richtung A (optional)</label><input type="text" data-dir-a="${idx}" value="${escapeHtml(c.dirPresetA || "")}" /></div>
-              <div><label>Toggle Richtung B (optional)</label><input type="text" data-dir-b="${idx}" value="${escapeHtml(c.dirPresetB || "")}" /></div>
-            </div>
-          </div>`;
+        const chipsHtml = config.groups.map(g => `<label class="group-chip"><input type="checkbox" data-conn-group-idx="${idx}" data-group-id="${escapeHtml(g.id)}" ${c.groupIds.includes(g.id) ? "checked" : ""} /><span>${escapeHtml(g.name)}</span></label>`).join("");
+        return `<div class="conn-card"><div class="conn-top"><div><strong>${escapeHtml(c.title)}</strong><br/><span style="color:var(--muted);font-size:12px;">${escapeHtml(c.subtitle || "")} · ID ${escapeHtml(c.id)}</span></div><div class="conn-actions"><button class="btn sm" data-up="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button><button class="btn sm" data-down="${idx}" ${idx === config.connections.length - 1 ? "disabled" : ""}>↓</button><button class="btn sm danger" data-del="${idx}" ${config.connections.length <= 1 ? "disabled" : ""}>Löschen</button></div></div><div class="field"><label>Gruppen</label><div class="group-chips">${chipsHtml}</div></div><div class="grid-2"><div><label>Max. Abfahrten (1–100)</label><input type="number" min="1" max="100" data-max="${idx}" value="${escapeHtml(c.maxJourneys ?? 6)}" /></div><div><label>Linien-Filter (Komma)</label><input type="text" data-lines="${idx}" value="${escapeHtml(c.lineFilter || "")}" /></div></div><div style="margin-top:8px;"><label>Richtungs-Filter dauerhaft (Komma)</label><input type="text" data-dirs="${idx}" value="${escapeHtml(c.directionFilter || "")}" /></div><div class="grid-2" style="margin-top:8px;"><div><label>Toggle Richtung A (optional)</label><input type="text" data-dir-a="${idx}" value="${escapeHtml(c.dirPresetA || "")}" /></div><div><label>Toggle Richtung B (optional)</label><input type="text" data-dir-b="${idx}" value="${escapeHtml(c.dirPresetB || "")}" /></div></div></div>`;
       }).join("");
 
-      list.querySelectorAll("[data-conn-group-idx]").forEach(chk => {
-        chk.addEventListener("change", () => {
-          const i = Number(chk.getAttribute("data-conn-group-idx"));
-          const gid = chk.getAttribute("data-group-id");
-          const conn = config.connections[i];
-          if (!conn) return;
-          const set = new Set(conn.groupIds);
-          if (chk.checked) set.add(gid); else set.delete(gid);
-          if (!set.size) { set.add(config.groups[0].id); chk.checked = true; }
-          conn.groupIds = [...set];
-          saveConfig(); renderGroupsList();
-        });
-      });
-
-      list.querySelectorAll("[data-up]").forEach(btn => btn.addEventListener("click", () => {
-        const i = Number(btn.getAttribute("data-up")); if (i <= 0) return;
-        [config.connections[i - 1], config.connections[i]] = [config.connections[i], config.connections[i - 1]];
-        saveConfig(); renderConnectionsList();
+      list.querySelectorAll("[data-conn-group-idx]").forEach(chk => chk.addEventListener("change", () => {
+        const i = Number(chk.getAttribute("data-conn-group-idx")); const gid = chk.getAttribute("data-group-id"); const conn = config.connections[i]; if (!conn) return;
+        const set = new Set(conn.groupIds); if (chk.checked) set.add(gid); else set.delete(gid);
+        if (!set.size) { set.add(config.groups[0].id); chk.checked = true; } conn.groupIds = [...set]; saveConfig(); renderGroupsList();
       }));
-      list.querySelectorAll("[data-down]").forEach(btn => btn.addEventListener("click", () => {
-        const i = Number(btn.getAttribute("data-down")); if (i >= config.connections.length - 1) return;
-        [config.connections[i], config.connections[i + 1]] = [config.connections[i + 1], config.connections[i]];
-        saveConfig(); renderConnectionsList();
-      }));
-      list.querySelectorAll("[data-del]").forEach(btn => btn.addEventListener("click", () => {
-        const i = Number(btn.getAttribute("data-del")); if (config.connections.length <= 1) return;
-        config.connections.splice(i, 1); saveConfig(); renderGroupsList(); renderConnectionsList();
-      }));
-      list.querySelectorAll("[data-max]").forEach(inp => inp.addEventListener("change", () => {
-        const i = Number(inp.getAttribute("data-max")); const val = clampJourneys(inp.value, 6);
-        inp.value = String(val); config.connections[i].maxJourneys = val; saveConfig();
-      }));
+      list.querySelectorAll("[data-up]").forEach(btn => btn.addEventListener("click", () => { const i = Number(btn.getAttribute("data-up")); if (i <= 0) return; [config.connections[i - 1], config.connections[i]] = [config.connections[i], config.connections[i - 1]]; saveConfig(); renderConnectionsList(); }));
+      list.querySelectorAll("[data-down]").forEach(btn => btn.addEventListener("click", () => { const i = Number(btn.getAttribute("data-down")); if (i >= config.connections.length - 1) return; [config.connections[i], config.connections[i + 1]] = [config.connections[i + 1], config.connections[i]]; saveConfig(); renderConnectionsList(); }));
+      list.querySelectorAll("[data-del]").forEach(btn => btn.addEventListener("click", () => { const i = Number(btn.getAttribute("data-del")); if (config.connections.length <= 1) return; config.connections.splice(i, 1); saveConfig(); renderGroupsList(); renderConnectionsList(); }));
+      list.querySelectorAll("[data-max]").forEach(inp => inp.addEventListener("change", () => { const i = Number(inp.getAttribute("data-max")); const val = clampJourneys(inp.value, 6); inp.value = String(val); config.connections[i].maxJourneys = val; saveConfig(); }));
       list.querySelectorAll("[data-lines]").forEach(inp => inp.addEventListener("change", () => { config.connections[Number(inp.getAttribute("data-lines"))].lineFilter = inp.value.trim(); saveConfig(); }));
       list.querySelectorAll("[data-dirs]").forEach(inp => inp.addEventListener("change", () => { config.connections[Number(inp.getAttribute("data-dirs"))].directionFilter = inp.value.trim(); saveConfig(); }));
       list.querySelectorAll("[data-dir-a]").forEach(inp => inp.addEventListener("change", () => { config.connections[Number(inp.getAttribute("data-dir-a"))].dirPresetA = inp.value.trim(); saveConfig(); }));
@@ -2935,10 +2867,7 @@
       document.getElementById("showSp500Checkbox").checked = config.showSp500 !== false;
       document.getElementById("proxyModeSelect").value = FIXED_PROXY_MODE;
       document.getElementById("customProxyInput").value = FIXED_WORKER_URL;
-      renderGroupsList();
-      renderNewConnGroupsBox();
-      renderConnectionsList();
-      switchTab(tab);
+      renderGroupsList(); renderNewConnGroupsBox(); renderConnectionsList(); switchTab(tab);
       document.getElementById("settingsModal").classList.add("open");
     }
 
@@ -2949,27 +2878,12 @@
     }
 
     document.getElementById("addGroupBtn").addEventListener("click", () => {
-      const inp = document.getElementById("newGroupNameInput");
-      const name = inp.value.trim();
-      if (!name) return;
-      const id = `grp_${Date.now().toString(36)}`;
-      config.groups.push({ id, name, mode: "single", collapsed: false, chainOrder: [], legMinutes: {} });
-      inp.value = "";
-      saveConfig(); renderGroupsList(); renderNewConnGroupsBox(); renderConnectionsList();
+      const inp = document.getElementById("newGroupNameInput"); const name = inp.value.trim(); if (!name) return;
+      config.groups.push({ id: `grp_${Date.now().toString(36)}`, name, mode: "single", collapsed: false, chainOrder: [], legMinutes: {} });
+      inp.value = ""; saveConfig(); renderGroupsList(); renderNewConnGroupsBox(); renderConnectionsList();
     });
-
-    document.getElementById("expandAllBtn").addEventListener("click", () => {
-      config.groups.forEach(g => { g.collapsed = false; });
-      config.connections.forEach(c => { c.collapsed = false; c.cardCollapsedByGroup = {}; });
-      saveConfig(); rerenderFromState();
-    });
-
-    document.getElementById("collapseAllBtn").addEventListener("click", () => {
-      config.groups.forEach(g => { g.collapsed = true; });
-      config.connections.forEach(c => { c.collapsed = true; c.cardCollapsedByGroup = {}; });
-      saveConfig(); rerenderFromState();
-    });
-
+    document.getElementById("expandAllBtn").addEventListener("click", () => { config.groups.forEach(g => { g.collapsed = false; }); config.connections.forEach(c => { c.collapsed = false; c.cardCollapsedByGroup = {}; }); saveConfig(); rerenderFromState(); });
+    document.getElementById("collapseAllBtn").addEventListener("click", () => { config.groups.forEach(g => { g.collapsed = true; }); config.connections.forEach(c => { c.collapsed = true; c.cardCollapsedByGroup = {}; }); saveConfig(); rerenderFromState(); });
     document.getElementById("settingsBtn").addEventListener("click", () => openSettings("connections"));
     document.getElementById("closeSettingsBtn").addEventListener("click", () => { document.getElementById("settingsModal").classList.remove("open"); loadAll(false); });
     document.getElementById("refreshBtn").addEventListener("click", () => loadAll(true));
@@ -2977,38 +2891,13 @@
     document.getElementById("stationSearchBtn").addEventListener("click", runStationSearch);
     document.getElementById("stationSearchInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runStationSearch(); } });
 
-    document.getElementById("exportJsonBtn").addEventListener("click", () => {
-      document.getElementById("ioJsonTextarea").value = JSON.stringify(buildExportPayload(), null, 2);
-      setIoStatus(`${config.groups.length} Gruppen & ${config.connections.length} Verbindungen exportiert.`, "ok");
-    });
-
-    document.getElementById("copyJsonBtn").addEventListener("click", async () => {
-      const area = document.getElementById("ioJsonTextarea");
-      if (!area.value.trim()) area.value = JSON.stringify(buildExportPayload(), null, 2);
-      try { await navigator.clipboard.writeText(area.value); setIoStatus("JSON in die Zwischenablage kopiert.", "ok"); }
-      catch (_) { area.select(); document.execCommand("copy"); setIoStatus("JSON markiert/kopiert.", "ok"); }
-    });
-
-    document.getElementById("downloadJsonBtn").addEventListener("click", () => {
-      const jsonStr = document.getElementById("ioJsonTextarea").value.trim() || JSON.stringify(buildExportPayload(), null, 2);
-      const blob = new Blob([jsonStr], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url; a.download = `rmv-verbindungen-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-      setIoStatus("JSON-Datei heruntergeladen.", "ok");
-    });
-
-    document.getElementById("importFileInput").addEventListener("change", async e => {
-      const file = e.target.files?.[0]; if (!file) return;
-      try { document.getElementById("ioJsonTextarea").value = await file.text(); setIoStatus(`Datei "${file.name}" geladen. Jetzt Ersetzen oder Anhängen wählen.`, "ok"); }
-      catch (err) { setIoStatus(`Datei konnte nicht gelesen werden: ${err?.message || err}`, "err"); }
-      finally { e.target.value = ""; }
-    });
+    document.getElementById("exportJsonBtn").addEventListener("click", () => { document.getElementById("ioJsonTextarea").value = JSON.stringify(buildExportPayload(), null, 2); setIoStatus(`${config.groups.length} Gruppen & ${config.connections.length} Verbindungen exportiert.`, "ok"); });
+    document.getElementById("copyJsonBtn").addEventListener("click", async () => { const area = document.getElementById("ioJsonTextarea"); if (!area.value.trim()) area.value = JSON.stringify(buildExportPayload(), null, 2); try { await navigator.clipboard.writeText(area.value); setIoStatus("JSON in die Zwischenablage kopiert.", "ok"); } catch (_) { area.select(); document.execCommand("copy"); setIoStatus("JSON markiert/kopiert.", "ok"); } });
+    document.getElementById("downloadJsonBtn").addEventListener("click", () => { const jsonStr = document.getElementById("ioJsonTextarea").value.trim() || JSON.stringify(buildExportPayload(), null, 2); const blob = new Blob([jsonStr], { type: "application/json" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `rmv-verbindungen-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); setIoStatus("JSON-Datei heruntergeladen.", "ok"); });
+    document.getElementById("importFileInput").addEventListener("change", async e => { const file = e.target.files?.[0]; if (!file) return; try { document.getElementById("ioJsonTextarea").value = await file.text(); setIoStatus(`Datei "${file.name}" geladen. Jetzt Ersetzen oder Anhängen wählen.`, "ok"); } catch (err) { setIoStatus(`Datei konnte nicht gelesen werden: ${err?.message || err}`, "err"); } finally { e.target.value = ""; } });
 
     function applyImport(appendMode) {
-      const raw = document.getElementById("ioJsonTextarea").value.trim();
-      if (!raw) { setIoStatus("Bitte zuerst JSON einfügen oder eine Datei laden.", "err"); return; }
+      const raw = document.getElementById("ioJsonTextarea").value.trim(); if (!raw) { setIoStatus("Bitte zuerst JSON einfügen oder eine Datei laden.", "err"); return; }
       try {
         const imported = parseImportedData(raw);
         if (appendMode) {
@@ -3016,13 +2905,10 @@
           for (const g of imported.groups) { if (!existingIds.has(g.id)) { config.groups.push(g); existingIds.add(g.id); } }
           const validIds = new Set(config.groups.map(g => g.id));
           const added = imported.rawConnections.map((c, i) => normalizeConnection({ ...c, uid: `imp_${Date.now()}_${i}` }, validIds, i)).filter(c => c.id);
-          config.connections = [...config.connections, ...added];
-          setIoStatus(`${added.length} Verbindungen angehängt.`, "ok");
+          config.connections = [...config.connections, ...added]; setIoStatus(`${added.length} Verbindungen angehängt.`, "ok");
         } else {
           const migrated = ensureGroupsAndConnections(imported.groups, imported.rawConnections);
-          config.groups = migrated.groups;
-          config.connections = migrated.connections;
-          if (imported.title) config.title = imported.title;
+          config.groups = migrated.groups; config.connections = migrated.connections; if (imported.title) config.title = imported.title;
           setIoStatus(`${config.groups.length} Gruppen & ${config.connections.length} Verbindungen importiert.`, "ok");
         }
         saveConfig(); renderGroupsList(); renderNewConnGroupsBox(); renderConnectionsList();
@@ -3031,61 +2917,32 @@
 
     document.getElementById("importReplaceBtn").addEventListener("click", () => applyImport(false));
     document.getElementById("importAppendBtn").addEventListener("click", () => applyImport(true));
-
-    document.getElementById("toggleKeyBtn").addEventListener("click", () => {
-      const inp = document.getElementById("apiKeyInput");
-      const isPwd = inp.type === "password";
-      inp.type = isPwd ? "text" : "password";
-      document.getElementById("toggleKeyBtn").textContent = isPwd ? "Verbergen" : "Anzeigen";
-    });
+    document.getElementById("toggleKeyBtn").addEventListener("click", () => { const inp = document.getElementById("apiKeyInput"); const isPwd = inp.type === "password"; inp.type = isPwd ? "text" : "password"; document.getElementById("toggleKeyBtn").textContent = isPwd ? "Verbergen" : "Anzeigen"; });
 
     document.getElementById("addConnBtn").addEventListener("click", () => {
-      const titleEl = document.getElementById("connTitle");
-      const title = titleEl.value.trim();
-      const id = document.getElementById("connId").value.trim();
-      if (!title || !id) return;
+      const titleEl = document.getElementById("connTitle"); const title = titleEl.value.trim(); const id = document.getElementById("connId").value.trim(); if (!title || !id) return;
       const selectedGroups = [...document.querySelectorAll("[data-new-conn-group]:checked")].map(el => el.getAttribute("data-new-conn-group"));
-      const lat = parseCoord(titleEl.dataset.lat);
-      const lon = parseCoord(titleEl.dataset.lon);
-      const valid = isValidCoordPair(lat, lon);
-      const fallback = FALLBACK_COORDS[id];
+      const lat = parseCoord(titleEl.dataset.lat); const lon = parseCoord(titleEl.dataset.lon); const valid = isValidCoordPair(lat, lon); const fallback = FALLBACK_COORDS[id];
       config.connections.push(normalizeConnection({
-        uid: `conn_${Date.now().toString(36)}`,
-        id,
-        title,
-        subtitle: document.getElementById("connSubtitle").value.trim(),
-        groupIds: selectedGroups.length ? selectedGroups : [config.groups[0].id],
-        maxJourneys: clampJourneys(document.getElementById("connMax").value, 6),
-        lineFilter: document.getElementById("connLineFilter").value.trim(),
-        directionFilter: document.getElementById("connDirFilter").value.trim(),
-        dirPresetA: document.getElementById("connDirA").value.trim(),
-        dirPresetB: document.getElementById("connDirB").value.trim(),
-        activeDirMode: "all", activeTransportMode: "all", collapsed: true,
-        lat: valid ? lat : (fallback ? fallback.lat : null),
-        lon: valid ? lon : (fallback ? fallback.lon : null)
+        uid: `conn_${Date.now().toString(36)}`, id, title, subtitle: document.getElementById("connSubtitle").value.trim(),
+        groupIds: selectedGroups.length ? selectedGroups : [config.groups[0].id], maxJourneys: clampJourneys(document.getElementById("connMax").value, 6),
+        lineFilter: document.getElementById("connLineFilter").value.trim(), directionFilter: document.getElementById("connDirFilter").value.trim(),
+        dirPresetA: document.getElementById("connDirA").value.trim(), dirPresetB: document.getElementById("connDirB").value.trim(),
+        activeDirMode: "all", activeTransportMode: "all", collapsed: true, lat: valid ? lat : (fallback ? fallback.lat : null), lon: valid ? lon : (fallback ? fallback.lon : null)
       }));
-      saveConfig();
-      titleEl.value = ""; titleEl.dataset.lat = ""; titleEl.dataset.lon = "";
-      document.getElementById("connSubtitle").value = ""; document.getElementById("connId").value = "";
+      saveConfig(); titleEl.value = ""; titleEl.dataset.lat = ""; titleEl.dataset.lon = ""; document.getElementById("connSubtitle").value = ""; document.getElementById("connId").value = "";
       renderGroupsList(); renderConnectionsList();
     });
 
     function persistApiTabSettings() {
-      const leadInput = document.getElementById("alarmLeadInput");
-      const leadMin = clampAlarmLead(leadInput.value, DEFAULT_ALARM_LEAD_MINUTES);
-      leadInput.value = String(leadMin);
-      config.apiKey = document.getElementById("apiKeyInput").value.trim();
-      config.alarmLeadMinutes = leadMin;
-      config.showWeather = document.getElementById("showWeatherCheckbox").checked;
-      config.showSp500 = document.getElementById("showSp500Checkbox").checked;
-      saveConfig();
+      const leadInput = document.getElementById("alarmLeadInput"); const leadMin = clampAlarmLead(leadInput.value, DEFAULT_ALARM_LEAD_MINUTES); leadInput.value = String(leadMin);
+      config.apiKey = document.getElementById("apiKeyInput").value.trim(); config.alarmLeadMinutes = leadMin;
+      config.showWeather = document.getElementById("showWeatherCheckbox").checked; config.showSp500 = document.getElementById("showSp500Checkbox").checked; saveConfig();
     }
 
     document.getElementById("saveApiBtn").addEventListener("click", () => { persistApiTabSettings(); document.getElementById("settingsModal").classList.remove("open"); loadAll(false); });
     document.getElementById("testApiBtn").addEventListener("click", async () => {
-      persistApiTabSettings();
-      const diag = document.getElementById("diagBox");
-      diag.classList.remove("hidden"); diag.textContent = "Teste Verbindung …";
+      persistApiTabSettings(); const diag = document.getElementById("diagBox"); diag.classList.remove("hidden"); diag.textContent = "Teste Verbindung …";
       try {
         const resp = await fetchWithTimeout(buildRequestUrl(buildTargetUrl(config.connections[0]?.id || "3000001", 2)), FETCH_TIMEOUT_MS);
         diag.textContent = `HTTP ${resp.status}\nAntwort: ${(await resp.text()).slice(0, 280)}`;
@@ -3093,7 +2950,7 @@
     });
 
     loadAll(false);
-    setInterval(() => loadAll(false), 60000);
+    setInterval(() => loadAll(false), POLL_INTERVAL_MS);
   </script>
 </body>
 </html>
