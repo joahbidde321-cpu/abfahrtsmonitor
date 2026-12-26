@@ -727,6 +727,11 @@
       cursor: pointer;
     }
 
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
     .btn.sm { padding: 6px 10px; font-size: 13px; border-radius: 9px; }
     .btn.danger { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
     .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -808,6 +813,24 @@
       flex-direction: column;
       gap: 6px;
     }
+
+    .chain-suggest-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+
+    .chain-suggest-status {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .chain-suggest-status.ok { color: #4ade80; }
+    .chain-suggest-status.err { color: #fca5a5; }
 
     .chain-step-row {
       display: flex;
@@ -1115,6 +1138,7 @@
   <script>
     const STORAGE_KEY = "rmv_monitor_config_v4";
     const LEGACY_STORAGE_KEYS = ["rmv_monitor_config_v3", "rmv_monitor_config_v2"];
+    const LEG_CACHE_KEY = "rmv_chain_leg_cache_v1";
     const WEATHER_CACHE_KEY = "ffm_weather_cache_v1";
     const WEATHER_TTL_MS = 15 * 60 * 1000;
     const FRANKFURT_WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=50.1109&longitude=8.6821&current=temperature_2m,weather_code,is_day&timezone=Europe%2FBerlin";
@@ -1201,6 +1225,7 @@
     const suppressedClickKeys = new Set();
     const lastGoodFetchByKey = new Map();
     const inFlightFetches = new Map();
+    const suggestStatusByGroupId = new Map();
 
     let lastLoadedState = { byUid: new Map(), mode: "demo" };
 
@@ -1244,8 +1269,8 @@
     }
 
     function normalizeGroup(g, idx = 0) {
-      const id = String(g?.id || `grp_${idx + 1}`).trim() || `grp_${idx + 1}`;
-      const name = String(g?.name || `Gruppe ${idx + 1}`).trim() || `Gruppe ${idx + 1}`;
+      const id = String(g?.id || `grp_${idx + 1}`).trim() \vert{}\vert{} `grp_${idx + 1}`;
+      const name = String(g?.name || `Gruppe ${idx + 1}`).trim() \vert{}\vert{} `Gruppe ${idx + 1}`;
       const legMinutes = {};
       if (g?.legMinutes && typeof g.legMinutes === "object") {
         for (const [k, v] of Object.entries(g.legMinutes)) {
@@ -1439,6 +1464,171 @@
       conn.collapsed = Boolean(collapsed);
     }
 
+    function loadLegCache() {
+      try {
+        const raw = safeStorage.get(LEG_CACHE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveLegCache(cacheObj) {
+      safeStorage.set(LEG_CACHE_KEY, JSON.stringify(cacheObj));
+    }
+
+    function buildLegCacheKey(fromConn, toConn) {
+      const fromId = normalizeExtId(fromConn.id);
+      const toId = normalizeExtId(toConn.id);
+      const lineKey = parseFilterList(fromConn.lineFilter).map(normalizeLineToken).sort().join(",");
+      return `${fromId}->${toId}|${lineKey \vert{}\vert{} "*"}`; }  function buildTripUrl(fromExtId, toExtId) { const params = new URLSearchParams({ accessId: config.apiKey.trim(), originExtId: String(fromExtId).trim(), destExtId: String(toExtId).trim(), numF: "4", numB: "0", format: "json" }); return `https://www.rmv.de/hapi/trip?${params.toString()}`;
+    }
+
+    function parseIsoDurationMinutes(iso) {
+      const m = String(iso || "").match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i);
+      if (!m) return null;
+      const hrs = Number(m[1] || 0);
+      const mins = Number(m[2] || 0);
+      const secs = Number(m[3] || 0);
+      return Math.max(1, Math.round(hrs * 60 + mins + secs / 60));
+    }
+
+    function parseTripMinutes(trip, lineFilters) {
+      const legsRaw = trip?.LegList?.Leg;
+      const legs = Array.isArray(legsRaw) ? legsRaw : (legsRaw ? [legsRaw] : []);
+      if (!legs.length) return null;
+
+      let lineMatched = !lineFilters.length;
+      if (lineFilters.length) {
+        const firstTransit = legs.find(l => l?.type !== "WALK") || legs[0];
+        const prodList = Array.isArray(firstTransit?.Product) ? firstTransit.Product : (firstTransit?.Product ? [firstTransit.Product] : []);
+        const candidates = [
+          firstTransit?.name,
+          ...prodList.map(p => p?.line),
+          ...prodList.map(p => p?.name)
+        ].filter(Boolean).map(v => String(v).toLowerCase());
+        lineMatched = candidates.some(c => {
+          const cNorm = normalizeLineToken(c);
+          return lineFilters.some(f => c === f || cNorm === normalizeLineToken(f) || c.includes(f));
+        });
+      }
+
+      let minutes = parseIsoDurationMinutes(trip?.duration);
+      if (!Number.isFinite(minutes)) {
+        const firstDep = toMinutes(String(legs[0]?.Origin?.rtTime || legs[0]?.Origin?.time || "").slice(0, 5));
+        const lastArr = toMinutes(String(legs[legs.length - 1]?.Destination?.rtTime || legs[legs.length - 1]?.Destination?.time || "").slice(0, 5));
+        if (firstDep !== null && lastArr !== null) {
+          let diff = lastArr - firstDep;
+          if (diff < 0) diff += 1440;
+          minutes = Math.max(1, diff);
+        }
+      }
+      if (!Number.isFinite(minutes)) return null;
+      return { minutes: clampLegMinutes(minutes, 5), lineMatched, legCount: legs.length };
+    }
+
+    function extractBestTripDuration(json, lineFilters) {
+      const tripsRaw = json?.Trip;
+      const trips = Array.isArray(tripsRaw) ? tripsRaw : (tripsRaw ? [tripsRaw] : []);
+      const parsed = trips.map(t => parseTripMinutes(t, lineFilters)).filter(Boolean);
+      if (!parsed.length) return null;
+      const matched = parsed.filter(p => p.lineMatched);
+      const pool = matched.length ? matched : parsed;
+      pool.sort((a, b) => (a.legCount - b.legCount) || (a.minutes - b.minutes));
+      return pool[0];
+    }
+
+    function estimateCoordLegMinutes(fromConn, toConn) {
+      const lat1 = parseCoord(fromConn.lat) || FALLBACK_COORDS[fromConn.id]?.lat;
+      const lon1 = parseCoord(fromConn.lon) || FALLBACK_COORDS[fromConn.id]?.lon;
+      const lat2 = parseCoord(toConn.lat) || FALLBACK_COORDS[toConn.id]?.lat;
+      const lon2 = parseCoord(toConn.lon) || FALLBACK_COORDS[toConn.id]?.lon;
+      if (!isValidCoordPair(lat1, lon1) || !isValidCoordPair(lat2, lon2)) return null;
+      const meters = haversineMeters(lat1, lon1, lat2, lon2);
+      const estMinutes = Math.max(2, Math.round((meters * 1.2) / 420) + 1);
+      return clampLegMinutes(estMinutes, 5);
+    }
+
+    async function suggestChainLegTimes(groupIdx) {
+      const grp = config.groups[groupIdx];
+      if (!grp || grp.mode !== "chain") return;
+      const orderedConns = getOrderedGroupConnections(grp);
+      if (orderedConns.length < 2) {
+        suggestStatusByGroupId.set(grp.id, { state: "err", text: "Mindestens 2 Stationen in der Kette nötig." });
+        renderGroupsList();
+        return;
+      }
+
+      const hasKey = Boolean(config.apiKey && config.apiKey.trim());
+      suggestStatusByGroupId.set(grp.id, { loading: true, text: hasKey ? "Ermittle Fahrzeiten über RMV Routing …" : "Schätze Fahrzeiten aus Koordinaten …" });
+      renderGroupsList();
+
+      const cache = loadLegCache();
+      let fromCacheCount = 0;
+      let fromApiCount = 0;
+      let fromCoordCount = 0;
+      let failedCount = 0;
+
+      for (let i = 0; i < orderedConns.length - 1; i++) {
+        const fromConn = orderedConns[i];
+        const toConn = orderedConns[i + 1];
+        const cacheKey = buildLegCacheKey(fromConn, toConn);
+
+        if (cache[cacheKey] && Number.isFinite(Number(cache[cacheKey].minutes))) {
+          grp.legMinutes[fromConn.uid] = clampLegMinutes(cache[cacheKey].minutes, 5);
+          fromCacheCount++;
+          continue;
+        }
+
+        let resolvedMinutes = null;
+        let source = "";
+
+        if (hasKey) {
+          try {
+            const resp = await fetchWithTimeout(buildRequestUrl(buildTripUrl(fromConn.id, toConn.id)), 9000);
+            if (resp.ok) {
+              const json = await resp.json();
+              const best = extractBestTripDuration(json, parseFilterList(fromConn.lineFilter));
+              if (best && Number.isFinite(best.minutes)) {
+                resolvedMinutes = best.minutes;
+                source = "rmv";
+                fromApiCount++;
+              }
+            }
+          } catch (_) {}
+        }
+
+        if (resolvedMinutes === null) {
+          const coordEst = estimateCoordLegMinutes(fromConn, toConn);
+          if (coordEst !== null) {
+            resolvedMinutes = coordEst;
+            source = "coord";
+            fromCoordCount++;
+          } else {
+            failedCount++;
+          }
+        }
+
+        if (resolvedMinutes !== null) {
+          grp.legMinutes[fromConn.uid] = resolvedMinutes;
+          if (source === "rmv") {
+            cache[cacheKey] = { minutes: resolvedMinutes, savedAt: Date.now() };
+          }
+        }
+      }
+
+      saveLegCache(cache);
+      saveConfig();
+
+      const parts = [];
+      if (fromApiCount > 0) parts.push(`${fromApiCount}× RMV-Fahrplan`); if (fromCacheCount > 0) parts.push(`${fromCacheCount}× aus Cache`);
+      if (fromCoordCount > 0) parts.push(`${fromCoordCount}× Koordinaten-Schätzung`);
+      if (failedCount > 0) parts.push(`${failedCount}× unverändert`);  suggestStatusByGroupId.set(grp.id, { state: failedCount && !fromApiCount && !fromCacheCount && !fromCoordCount ? "err" : "ok", text: `Vorschlag übernommen (${parts.join(", ")}). Werte können oben angepasst werden.`
+      });
+      renderGroupsList();
+    }
+
     function mapWeatherCode(code, isDay = 1) {
       const c = Number(code);
       if (c === 0) return { icon: isDay ? "☀️" : "🌙", label: "Klar" };
@@ -1472,81 +1662,8 @@
       const updated = data.fetchedAt ? new Date(data.fetchedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "";
       el.className = "weather-pill";
       el.title = `Frankfurt am Main: ${info.label} (${data.temp}°C)${updated ? ` · Stand ${updated}` : ""} · Open-Meteo`;
-      el.innerHTML = `<span>${info.icon}</span><span>${rounded}°C</span><span class="weather-desc">${escapeHtml(info.label)}</span>`;
-    }
-
-    async function loadWeather(force = false) {
-      if (config.showWeather === false) { syncAuxVisibility(); return; }
-      let cached = null;
-      try { const raw = safeStorage.get(WEATHER_CACHE_KEY); if (raw) cached = JSON.parse(raw); } catch (_) {}
-      if (cached) {
-        renderWeatherPill(cached);
-        const age = Date.now() - Number(cached.fetchedAt || 0);
-        if (!force && age < WEATHER_TTL_MS) return;
-        if (force && age < 2 * 60 * 1000) return;
-      }
-      try {
-        const resp = await fetchWithTimeout(FRANKFURT_WEATHER_URL, 6000);
-        if (!resp.ok) return;
-        const json = await resp.json();
-        const cur = json?.current;
-        if (!cur || !Number.isFinite(Number(cur.temperature_2m))) return;
-        const payload = { temp: Number(cur.temperature_2m), code: Number(cur.weather_code ?? -1), isDay: Number(cur.is_day ?? 1), fetchedAt: Date.now() };
-        safeStorage.set(WEATHER_CACHE_KEY, JSON.stringify(payload));
-        renderWeatherPill(payload);
-      } catch (_) {}
-    }
-
-    function renderSp500Pill(data) {
-      const el = document.getElementById("sp500Badge");
-      if (!el) return;
-      if (config.showSp500 === false) { el.classList.add("hidden"); return; }
-      if (!data || !Number.isFinite(Number(data.pct))) {
-        el.className = "market-pill muted"; el.textContent = "📈 S&P 500 --"; return;
-      }
-      const pct = Number(data.pct);
-      const sign = pct > 0 ? "+" : "";
-      const cls = pct === 0 ? "flat" : (pct > 0 ? "up" : "down");
-      const pctText = `${sign}${pct.toFixed(2).replace(".", ",")}%`;
-      const priceText = Number.isFinite(Number(data.price)) ? Number(data.price).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
-      const updated = data.fetchedAt ? new Date(data.fetchedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "";
-      el.className = "market-pill";
-      el.title = `S&P 500${priceText ? `: ${priceText}` : ""} (${pctText})${updated ? ` · Stand ${updated}` : ""}`;
-      el.innerHTML = `<span>S&amp;P 500</span><span class="market-chg ${cls}">${escapeHtml(pctText)}</span>`;
-    }
-
-    async function loadSp500(force = false) {
-      if (config.showSp500 === false) { syncAuxVisibility(); return; }
-      let cached = null;
-      try { const raw = safeStorage.get(SP500_CACHE_KEY); if (raw) cached = JSON.parse(raw); } catch (_) {}
-      if (cached && Number.isFinite(Number(cached.pct))) {
-        renderSp500Pill(cached);
-        const age = Date.now() - Number(cached.fetchedAt || 0);
-        if (!force && age < SP500_TTL_MS) return;
-        if (force && age < 2 * 60 * 1000) return;
-      }
-      try {
-        const resp = await fetchWithTimeout(buildRequestUrl(SP500_CHART_URL), 7000);
-        if (!resp.ok) return;
-        const json = await resp.json();
-        const meta = json?.chart?.result?.[0]?.meta;
-        const price = Number(meta?.regularMarketPrice);
-        const prevClose = Number(meta?.previousClose ?? meta?.chartPreviousClose);
-        let pct = Number(meta?.regularMarketChangePercent);
-        if (!Number.isFinite(pct) && Number.isFinite(price) && Number.isFinite(prevClose) && prevClose !== 0) {
-          pct = ((price - prevClose) / prevClose) * 100;
-        }
-        if (!Number.isFinite(pct)) return;
-        const payload = { price: Number.isFinite(price) ? price : null, pct, fetchedAt: Date.now() };
-        safeStorage.set(SP500_CACHE_KEY, JSON.stringify(payload));
-        renderSp500Pill(payload);
-      } catch (_) {}
-    }
-
-    function setIoStatus(text, state = "") {
-      const el = document.getElementById("ioStatus");
-      el.textContent = text;
-      el.className = `search-status ${state}`.trim();
+      el.innerHTML = `<span>${info.icon}</span><span>${rounded}°C</span><span class="weather-desc">${escapeHtml(info.label)}</span>`; }  async function loadWeather(force = false) { if (config.showWeather === false) { syncAuxVisibility(); return; } let cached = null; try { const raw = safeStorage.get(WEATHER_CACHE_KEY); if (raw) cached = JSON.parse(raw); } catch (_) {} if (cached) { renderWeatherPill(cached); const age = Date.now() - Number(cached.fetchedAt \vert{}\vert{} 0); if (!force && age < WEATHER_TTL_MS) return; if (force && age < 2 * 60 * 1000) return; } try { const resp = await fetchWithTimeout(FRANKFURT_WEATHER_URL, 6000); if (!resp.ok) return; const json = await resp.json(); const cur = json?.current; if (!cur \vert{}\vert{} !Number.isFinite(Number(cur.temperature_2m))) return; const payload = { temp: Number(cur.temperature_2m), code: Number(cur.weather_code ?? -1), isDay: Number(cur.is_day ?? 1), fetchedAt: Date.now() }; safeStorage.set(WEATHER_CACHE_KEY, JSON.stringify(payload)); renderWeatherPill(payload); } catch (_) {} }  function renderSp500Pill(data) { const el = document.getElementById("sp500Badge"); if (!el) return; if (config.showSp500 === false) { el.classList.add("hidden"); return; } if (!data \vert{}\vert{} !Number.isFinite(Number(data.pct))) { el.className = "market-pill muted"; el.textContent = "📈 S&P 500 --"; return; } const pct = Number(data.pct); const sign = pct > 0 ? "+" : ""; const cls = pct === 0 ? "flat" : (pct > 0 ? "up" : "down"); const pctText = `${sign}${pct.toFixed(2).replace(".", ",")}\%`; const priceText = Number.isFinite(Number(data.price)) ? Number(data.price).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ""; const updated = data.fetchedAt ? new Date(data.fetchedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : ""; el.className = "market-pill"; el.title = `S&P 500${priceText ? `: ${priceText}` : ""} (${pctText})${updated ? ` · Stand ${updated}` : ""}`;
+      el.innerHTML = `<span>S&amp;P 500</span><span class="market-chg ${cls}">${escapeHtml(pctText)}</span>`; }  async function loadSp500(force = false) { if (config.showSp500 === false) { syncAuxVisibility(); return; } let cached = null; try { const raw = safeStorage.get(SP500_CACHE_KEY); if (raw) cached = JSON.parse(raw); } catch (_) {} if (cached && Number.isFinite(Number(cached.pct))) { renderSp500Pill(cached); const age = Date.now() - Number(cached.fetchedAt \vert{}\vert{} 0); if (!force && age < SP500_TTL_MS) return; if (force && age < 2 * 60 * 1000) return; } try { const resp = await fetchWithTimeout(buildRequestUrl(SP500_CHART_URL), 7000); if (!resp.ok) return; const json = await resp.json(); const meta = json?.chart?.result?.[0]?.meta; const price = Number(meta?.regularMarketPrice); const prevClose = Number(meta?.previousClose ?? meta?.chartPreviousClose); let pct = Number(meta?.regularMarketChangePercent); if (!Number.isFinite(pct) && Number.isFinite(price) && Number.isFinite(prevClose) && prevClose !== 0) { pct = ((price - prevClose) / prevClose) * 100; } if (!Number.isFinite(pct)) return; const payload = { price: Number.isFinite(price) ? price : null, pct, fetchedAt: Date.now() }; safeStorage.set(SP500_CACHE_KEY, JSON.stringify(payload)); renderSp500Pill(payload); } catch (_) {} }  function setIoStatus(text, state = "") { const el = document.getElementById("ioStatus"); el.textContent = text; el.className = `search-status ${state}`.trim();
     }
 
     function buildExportPayload() {
@@ -1590,18 +1707,7 @@
         format: "json"
       });
       if (durationMinutes > 0) params.set("duration", String(durationMinutes));
-      return `https://www.rmv.de/hapi/departureBoard?${params.toString()}`;
-    }
-
-    function buildLocationSearchUrl(query) {
-      const params = new URLSearchParams({
-        accessId: config.apiKey.trim(),
-        input: String(query).trim(),
-        type: "S",
-        maxNo: "20",
-        format: "json"
-      });
-      return `https://www.rmv.de/hapi/location.name?${params.toString()}`;
+      return `https://www.rmv.de/hapi/departureBoard?${params.toString()}`; }  function buildLocationSearchUrl(query) { const params = new URLSearchParams({ accessId: config.apiKey.trim(), input: String(query).trim(), type: "S", maxNo: "20", format: "json" }); return `https://www.rmv.de/hapi/location.name?${params.toString()}`;
     }
 
     function buildRequestUrl(targetUrl) {
@@ -1675,7 +1781,7 @@
           if (hit.subtitle && !subEl.value.trim()) subEl.value = hit.subtitle;
           const lineFilterEl = document.getElementById("connLineFilter");
           if (hit.lineFilterHint && !lineFilterEl.value.trim()) lineFilterEl.value = hit.lineFilterHint;
-          statusEl.textContent = `Übernommen: ${hit.name} (ID ${hit.extId}).`;
+          statusEl.textContent = `Übernommen: ${hit.name} (ID${hit.extId}).`;
           listEl.classList.add("hidden");
         });
       });
@@ -1689,11 +1795,7 @@
       statusEl.textContent = "Suche Haltestellen …";
       try {
         const resp = await fetchWithTimeout(buildRequestUrl(buildLocationSearchUrl(query)), 8000);
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const json = await resp.json();
-        const hits = parseLocationHits(json);
-        if (!hits.length) { renderStationSearchResults([], "Keine Treffer gefunden."); return; }
-        renderStationSearchResults(hits, `${hits.length} Treffer – antippen zum Ausfüllen:`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`); const json = await resp.json(); const hits = parseLocationHits(json); if (!hits.length) { renderStationSearchResults([], "Keine Treffer gefunden."); return; } renderStationSearchResults(hits, `${hits.length} Treffer – antippen zum Ausfüllen:`);
       } catch (err) {
         renderStationSearchResults([], `Suche fehlgeschlagen: ${err?.message || String(err)}`);
       }
@@ -1755,39 +1857,13 @@
       const WALK_METERS_PER_MIN = 70;
       try {
         const resp = await fetchWithTimeout(url, 6000);
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const json = await resp.json();
-        const route = json?.routes?.[0];
-        const meters = Number(route?.distance);
-        const seconds = Number(route?.duration);
-        if (Number.isFinite(meters) && meters > 0) {
-          const speedKmh = Number.isFinite(seconds) && seconds > 0 ? (meters / seconds) * 3.6 : 0;
-          const baseMinutes = (speedKmh >= 2.5 && speedKmh <= 5.8) ? seconds / 60 : meters / WALK_METERS_PER_MIN;
-          const factor = meters > 2000 ? 1.08 : 1.0;
-          return { meters, minutes: Math.max(1, Math.round(baseMinutes * factor)), kind: "Fußweg" };
-        }
-      } catch (_) {}
-      const airMeters = haversineMeters(fromLat, fromLon, toLat, toLon);
-      const estWalkMeters = airMeters * 1.25;
-      return { meters: estWalkMeters, minutes: Math.max(1, Math.round(estWalkMeters / WALK_METERS_PER_MIN)), kind: "Luftlinie (Fallback)" };
-    }
-
-    async function triggerWalkingCheck(uid) {
-      const conn = config.connections.find(c => c.uid === uid);
-      if (!conn) return;
-      walkInfoByStationId.set(conn.id, { loading: true, text: "GPS & RMV-Koordinaten werden geprüft …" });
-      rerenderFromState();
-      try {
-        const pos = await getCurrentPositionOnce();
-        const stationCoords = await resolveStationCoords(conn, true);
-        if (!stationCoords) {
-          walkInfoByStationId.set(conn.id, { error: true, text: "Keine verifizierten Koordinaten für die Haltestelle gefunden.", mapsUrl: `https://maps.apple.com/?q=${encodeURIComponent(`${conn.title} Frankfurt`)}` });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`); const json = await resp.json(); const route = json?.routes?.[0]; const meters = Number(route?.distance); const seconds = Number(route?.duration); if (Number.isFinite(meters) && meters > 0) { const speedKmh = Number.isFinite(seconds) && seconds > 0 ? (meters / seconds) * 3.6 : 0; const baseMinutes = (speedKmh >= 2.5 && speedKmh <= 5.8) ? seconds / 60 : meters / WALK_METERS_PER_MIN; const factor = meters > 2000 ? 1.08 : 1.0; return { meters, minutes: Math.max(1, Math.round(baseMinutes * factor)), kind: "Fußweg" }; } } catch (_) {} const airMeters = haversineMeters(fromLat, fromLon, toLat, toLon); const estWalkMeters = airMeters * 1.25; return { meters: estWalkMeters, minutes: Math.max(1, Math.round(estWalkMeters / WALK_METERS_PER_MIN)), kind: "Luftlinie (Fallback)" }; }  async function triggerWalkingCheck(uid) { const conn = config.connections.find(c => c.uid === uid); if (!conn) return; walkInfoByStationId.set(conn.id, { loading: true, text: "GPS & RMV-Koordinaten werden geprüft …" }); rerenderFromState(); try { const pos = await getCurrentPositionOnce(); const stationCoords = await resolveStationCoords(conn, true); if (!stationCoords) { walkInfoByStationId.set(conn.id, { error: true, text: "Keine verifizierten Koordinaten für die Haltestelle gefunden.", mapsUrl: `https://maps.apple.com/?q=${encodeURIComponent(`${conn.title} Frankfurt`)}` });
           rerenderFromState(); return;
         }
         const route = await fetchWalkingRoute(pos.coords.latitude, pos.coords.longitude, stationCoords.lat, stationCoords.lon);
         walkInfoByStationId.set(conn.id, {
           minutes: route.minutes,
-          text: `🚶 ${formatDistance(route.meters)} · ~${route.minutes} min (${route.kind}, Koord.: ${stationCoords.source})`,
+          text: `🚶 ${formatDistance(route.meters)} · ~${route.minutes} min (${route.kind}, Koord.:${stationCoords.source})`,
           mapsUrl: `https://maps.apple.com/?saddr=${pos.coords.latitude},${pos.coords.longitude}&daddr=${stationCoords.lat},${stationCoords.lon}&dirflg=w`
         });
       } catch (err) {
@@ -1824,16 +1900,9 @@
       }
       if (match.status === "too_close") {
         const leadDesc = lead.walkMinutes > 0 ? `${lead.baseLead}+${lead.walkMinutes}=${leadMin} min` : `${leadMin} min`;
-        alarmInfoByStationId.set(entry.conn.id, { error: true, text: `Alle geladenen Abfahrten sind unter ${leadDesc} (nächste: ${match.earliest.line} in ${Math.max(0, match.earliest.min)} min).` });
-        rerenderFromState(); return;
-      }
-      const next = match.row;
-      const alarmInMin = Number(next.min) - leadMin;
-      const targetTime = new Date(Date.now() + alarmInMin * 60000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-      const shortcutUrl = buildShortcutAlarmUrl(alarmInMin);
-      const walkNote = lead.walkMinutes > 0 ? ` · inkl. ${lead.walkMinutes} min Fußweg` : "";
+        alarmInfoByStationId.set(entry.conn.id, { error: true, text: `Alle geladenen Abfahrten sind unter ${leadDesc} (nächste: ${match.earliest.line} in ${Math.max(0, match.earliest.min)} min).` }); rerenderFromState(); return; } const next = match.row; const alarmInMin = Number(next.min) - leadMin; const targetTime = new Date(Date.now() + alarmInMin * 60000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }); const shortcutUrl = buildShortcutAlarmUrl(alarmInMin); const walkNote = lead.walkMinutes > 0 ? ` · inkl. ${lead.walkMinutes} min Fußweg` : "";
       const skipNote = match.skippedCount > 0 ? ` · ${match.skippedCount} frühere übersprungen` : "";
-      alarmInfoByStationId.set(entry.conn.id, { text: `⏰ Wecker in ${alarmInMin} min (um ${targetTime}) · ${next.line} um ${next.time}${walkNote}${skipNote}`, shortcutUrl });
+      alarmInfoByStationId.set(entry.conn.id, { text: `⏰ Wecker in ${alarmInMin} min (um${targetTime}) · ${next.line} um${next.time}${walkNote}${skipNote}`, shortcutUrl });
       rerenderFromState();
       window.location.href = shortcutUrl;
     }
@@ -2002,14 +2071,7 @@
       if (!next) return `<span class="card-preview">Keine passenden Abfahrten</span>`;
       const dep = next.min === 0 && !next.cancelled ? "Jetzt" : `${next.min} min`;
       const tag = mode === "live" ? "Live" : "Demo";
-      return `<span class="card-preview"><strong>${escapeHtml(dep)}</strong> · ${escapeHtml(next.line)} → ${escapeHtml(compactLabel(next.direction))} (${tag})</span>`;
-    }
-
-    function getSwipeHintText(allActiveRows, stationId) {
-      const lead = getEffectiveAlarmLeadMinutes(stationId);
-      const leadMin = lead.totalLead;
-      const match = findNextAlarmDeparture(allActiveRows, leadMin);
-      const leadLabel = lead.walkMinutes > 0 ? `${lead.baseLead}+${lead.walkMinutes} min` : `${leadMin} min`;
+      return `<span class="card-preview"><strong>${escapeHtml(dep)}</strong> · ${escapeHtml(next.line)} →${escapeHtml(compactLabel(next.direction))} (${tag})</span>`; }  function getSwipeHintText(allActiveRows, stationId) { const lead = getEffectiveAlarmLeadMinutes(stationId); const leadMin = lead.totalLead; const match = findNextAlarmDeparture(allActiveRows, leadMin); const leadLabel = lead.walkMinutes > 0 ? `${lead.baseLead}+${lead.walkMinutes} min` : `${leadMin} min`;
       if (match.status === "empty") return "⏰ Keine Abfahrt für Alarm";
       if (match.status === "too_close") return `⏰ Alle Abfahrten unter ${leadLabel}`;
       const next = match.row;
@@ -2097,764 +2159,4 @@
           const step = chainSteps.get(conn.uid);
           if (!step || step.status === "missing" || step.status === "unreached") {
             return `
-              <div class="group-preview-row miss">
-                <span class="group-preview-station">${station}</span>
-                <span class="group-preview-main" style="color:var(--muted);">Wartet auf vorherigen Halt</span>
-                <span class="buffer-pill miss">Offen</span>
-              </div>`;
-          }
-          if (step.status === "no_dep" || step.status === "no_connection") {
-            const arrClock = Number.isFinite(step.arrivalMin) ? `ab ${formatClockFromOffset(step.arrivalMin)}` : "";
-            return `
-              <div class="group-preview-row miss">
-                <span class="group-preview-station">${station}</span>
-                <strong>Kein Anschluss</strong>
-                <span class="group-preview-main">${escapeHtml(arrClock)}</span>
-                <span class="buffer-pill miss">Verpasst</span>
-              </div>`;
-          }
-          const r = step.row;
-          const timeLabel = idx === 0
-            ? (r.min === 0 && !r.cancelled ? "Jetzt" : `${r.min} min`)
-            : `${r.time} (in ${r.min}m)`;
-          const main = `${r.line} → ${compactLabel(r.direction)}`;
-          let pillHtml = "";
-          let rowCls = "";
-          if (idx === 0) {
-            pillHtml = step.bufferMin !== null
-              ? `<span class="buffer-pill ${step.bufferMin < TIGHT_BUFFER_MIN ? "tight" : "ok"}">+${step.bufferMin}m Fußweg-Puffer</span>`
-              : `<span class="buffer-pill start">Start</span>`;
-          } else {
-            const isTight = step.bufferMin < TIGHT_BUFFER_MIN;
-            rowCls = isTight ? "warn" : "";
-            pillHtml = `<span class="buffer-pill ${isTight ? "tight" : "ok"}">+${step.bufferMin}m Puffer</span>`;
-          }
-          return `
-            <div class="group-preview-row ${rowCls}">
-              <span class="group-preview-station">${station}</span>
-              <strong>${escapeHtml(timeLabel)}</strong>
-              <span class="group-preview-main">${escapeHtml(main)}</span>
-              ${pillHtml}
-            </div>`;
-        }).join("");
-
-        return `<div class="group-preview-list">${rowsHtml}</div>`;
-      }
-
-      const rowsHtml = groupConns.map(conn => {
-        const entry = byUid.get(conn.uid);
-        const station = escapeHtml(shortStationLabel(conn.title));
-        if (!entry) {
-          return `<div class="group-preview-row"><span class="group-preview-station">${station}</span><span class="group-preview-main" style="color:var(--muted);">–</span></div>`;
-        }
-        const view = applyConnectionFilters(entry.rawRows, conn);
-        const next = view.rows.find(r => !r.cancelled) || view.rows[0];
-        if (!next) {
-          return `<div class="group-preview-row"><span class="group-preview-station">${station}</span><span class="group-preview-main" style="color:var(--muted);">Keine passenden Abfahrten</span></div>`;
-        }
-        const dep = next.min === 0 && !next.cancelled ? "Jetzt" : `${next.min} min`;
-        const main = `${next.line} → ${compactLabel(next.direction)} (${tag})`;
-        return `
-          <div class="group-preview-row">
-            <span class="group-preview-station">${station}</span>
-            <strong>${escapeHtml(dep)}</strong>
-            <span class="group-preview-main">${escapeHtml(main)}</span>
-          </div>`;
-      }).join("");
-
-      return `<div class="group-preview-list">${rowsHtml}</div>`;
-    }
-
-    function buildChainCardBanner(step, idx) {
-      if (!step || idx === 0) return "";
-      if (step.status === "no_connection" && Number.isFinite(step.arrivalMin)) {
-        return `<div class="chain-note miss">Ankunft ca. ${escapeHtml(formatClockFromOffset(step.arrivalMin))} (in ${step.arrivalMin} min) – kein passender Anschluss im Zeitfenster.</div>`;
-      }
-      if ((step.status === "ok" || step.status === "tight") && step.row) {
-        const arrClock = formatClockFromOffset(step.arrivalMin);
-        const cls = step.status === "tight" ? "tight" : "";
-        return `<div class="chain-note ${cls}">Ankunft ca. ${escapeHtml(arrClock)} · Anschluss: ${escapeHtml(step.row.line)} um ${escapeHtml(step.row.time)} (+${step.bufferMin} min Puffer)</div>`;
-      }
-      return "";
-    }
-
-    function renderGroupedCards(byUid, mode) {
-      lastLoadedState = { byUid, mode };
-      const area = document.getElementById("cardsArea");
-      const groups = config.groups.length ? config.groups : DEFAULT_GROUPS.map(normalizeGroup);
-
-      area.innerHTML = groups.map(grp => {
-        const groupConns = getOrderedGroupConnections(grp);
-        const isGroupCollapsed = grp.collapsed === true;
-        const dupCount = groupConns.filter(c => c.groupIds.length > 1).length;
-        const chainSteps = grp.mode === "chain" ? evaluateGroupChain(grp, groupConns, byUid) : null;
-        const modeTag = grp.mode === "chain" ? `<span class="group-mode-tag">Reisekette</span>` : "";
-        const subText = `${groupConns.length} ${groupConns.length === 1 ? "Karte" : "Karten"}${grp.mode === "chain" ? " · aufeinanderfolgende Umstiege" : ""}${dupCount > 0 ? ` · ${dupCount} mehrfach genutzt` : ""}`;
-
-        const cardsHtml = groupConns.length
-          ? groupConns.map((conn, idx) => {
-              const entry = byUid.get(conn.uid) || { conn, rawRows: getDemoRows(), error: "" };
-              const view = applyConnectionFilters(entry.rawRows, conn);
-              const rows = view.rows;
-              const isCollapsed = isCardCollapsedInGroup(conn, grp.id);
-              const cancelCount = rows.filter(r => r.cancelled).length;
-              const filterInfo = [
-                conn.lineFilter ? `Linien: ${conn.lineFilter}` : "",
-                conn.directionFilter ? `Ziel: ${conn.directionFilter}` : "",
-                view.transport.activeMode !== "all" ? `Art: ${TRANSPORT_LABELS[view.transport.activeMode] || view.transport.activeMode}` : ""
-              ].filter(Boolean).join(", ");
-              const summary = [
-                conn.subtitle || "",
-                mode === "live" ? `${rows.length} Abfahrten` : "Vorschau-Fahrplan",
-                cancelCount > 0 ? `${cancelCount} Ausfälle` : "",
-                filterInfo ? `Filter: ${filterInfo}` : ""
-              ].filter(Boolean).join(" · ");
-
-              const chainBannerHtml = chainSteps ? buildChainCardBanner(chainSteps.get(conn.uid), idx) : "";
-              const walk = walkInfoByStationId.get(conn.id);
-              const walkHtml = walk ? `<div class="walk-box ${walk.error ? "err" : ""}"><span>${escapeHtml(walk.text)}</span>${walk.mapsUrl ? `<a href="${escapeHtml(walk.mapsUrl)}" target="_blank" rel="noopener">Route öffnen →</a>` : ""}</div>` : "";
-              const alarm = alarmInfoByStationId.get(conn.id);
-              const alarmHtml = alarm ? `<div class="walk-box ${alarm.error ? "err" : "alarm"}"><span>${escapeHtml(alarm.text)}</span>${alarm.shortcutUrl ? `<a href="${escapeHtml(alarm.shortcutUrl)}">Erneut →</a>` : ""}</div>` : "";
-
-              const transportHtml = view.transport.enabled
-                ? `<div class="mode-toggle" role="group"><button type="button" class="mode-toggle-btn ${view.transport.activeMode === "all" ? "active" : ""}" data-uid="${escapeHtml(conn.uid)}" data-transport-mode="all">Alle</button>${view.transport.options.map(opt => `<button type="button" class="mode-toggle-btn ${view.transport.activeMode === opt.key ? "active" : ""}" data-uid="${escapeHtml(conn.uid)}" data-transport-mode="${escapeHtml(opt.key)}">${escapeHtml(opt.label)}</button>`).join("")}</div>`
-                : "";
-
-              const toggleHtml = view.toggle.enabled
-                ? `<div class="dir-toggle" role="group"><button type="button" class="dir-toggle-btn ${view.activeMode === "all" ? "active" : ""}" data-uid="${escapeHtml(conn.uid)}" data-dir-mode="all">Alle</button><button type="button" class="dir-toggle-btn ${view.activeMode === "a" ? "active" : ""}" data-uid="${escapeHtml(conn.uid)}" data-dir-mode="a">→ ${escapeHtml(view.toggle.labelA)}</button><button type="button" class="dir-toggle-btn ${view.activeMode === "b" ? "active" : ""}" data-uid="${escapeHtml(conn.uid)}" data-dir-mode="b">→ ${escapeHtml(view.toggle.labelB)}</button></div>`
-                : "";
-
-              const rowsHtml = rows.length
-                ? rows.map(r => {
-                    const depLabel = r.min === 0 && !r.cancelled ? "Jetzt" : `${r.min} min`;
-                    const schedHtml = r.schedTime && r.schedTime !== r.time ? `<span class="sched-strike">${escapeHtml(r.schedTime)}</span>` : "";
-                    const cancelHtml = r.cancelled ? `<span class="cancel-tag">Ausfall</span>` : "";
-                    return `<tr class="${r.cancelled ? "row-cancel" : ""}"><td><div class="dep-min">${escapeHtml(depLabel)}</div><div class="dep-times"><span>${escapeHtml(r.time)}</span>${schedHtml}${cancelHtml}</div></td><td>${formatLineBadge(r.line)}</td><td><div class="dir-txt">${escapeHtml(r.direction)}</div></td><td class="num"><span class="track-txt">${escapeHtml(r.track)}</span></td></tr>`;
-                  }).join("")
-                : `<tr><td colspan="4" style="color:var(--muted);">Keine passenden Abfahrten gefunden.</td></tr>`;
-
-              const errHtml = entry.error ? `<div class="card-err">Hinweis: ${escapeHtml(entry.error)}</div>` : "";
-              const swipeHint = getSwipeHintText(view.allActiveRows, conn.id);
-              const gestureKey = `${grp.id}::${conn.uid}`;
-
-              return `
-                <div class="card-swipe-wrap" data-swipe-wrap="${escapeHtml(gestureKey)}">
-                  <div class="card-swipe-bg">${escapeHtml(swipeHint)}</div>
-                  <section class="card ${isCollapsed ? "collapsed" : "open"}" data-card-section="${escapeHtml(gestureKey)}">
-                    <button type="button" class="card-toggle" data-toggle-card-uid="${escapeHtml(conn.uid)}" data-group-id="${escapeHtml(grp.id)}" data-gesture-key="${escapeHtml(gestureKey)}" aria-expanded="${!isCollapsed}">
-                      <div class="card-toggle-main">
-                        <h2>${escapeHtml(conn.title)}</h2>
-                        <div class="card-sub">${escapeHtml(summary)}</div>
-                        ${buildCardPreview(rows, entry.error, mode)}
-                        ${chainBannerHtml}
-                        ${alarmHtml}
-                        ${walkHtml}
-                      </div>
-                      <span class="chevron" aria-hidden="true">▾</span>
-                    </button>
-                    <div class="card-body">
-                      ${transportHtml}
-                      ${toggleHtml}
-                      ${errHtml}
-                      <table>
-                        <thead><tr><th>Abfahrt</th><th>Linie</th><th>Ziel</th><th class="num">Gleis</th></tr></thead>
-                        <tbody>${rowsHtml}</tbody>
-                      </table>
-                    </div>
-                  </section>
-                </div>`;
-            }).join("")
-          : `<div class="card-sub" style="padding:8px 4px;">Keine Karten in dieser Gruppe.</div>`;
-
-        return `
-          <section class="group-section ${isGroupCollapsed ? "collapsed" : "open"}" data-group-section="${escapeHtml(grp.id)}">
-            <button type="button" class="group-toggle" data-toggle-group="${escapeHtml(grp.id)}" aria-expanded="${!isGroupCollapsed}">
-              <div class="card-toggle-main">
-                <div class="group-title-row">
-                  <h2 class="group-title">${escapeHtml(grp.name)}</h2>
-                  ${modeTag}
-                </div>
-                <div class="group-sub">${escapeHtml(subText)}</div>
-                ${buildGroupPreview(grp, groupConns, byUid, mode, chainSteps)}
-              </div>
-              <span class="chevron" aria-hidden="true">▾</span>
-            </button>
-            <div class="group-body">${cardsHtml}</div>
-          </section>`;
-      }).join("");
-
-      area.querySelectorAll("[data-toggle-group]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const gid = btn.getAttribute("data-toggle-group");
-          const grp = config.groups.find(g => g.id === gid);
-          if (!grp) return;
-          grp.collapsed = grp.collapsed !== true;
-          saveConfig();
-          rerenderFromState();
-        });
-      });
-
-      area.querySelectorAll("[data-toggle-card-uid]").forEach(btn => {
-        const uid = btn.getAttribute("data-toggle-card-uid");
-        const groupId = btn.getAttribute("data-group-id");
-        const gestureKey = btn.getAttribute("data-gesture-key");
-        const cardEl = btn.closest("[data-card-section]");
-        const wrapEl = btn.closest("[data-swipe-wrap]");
-
-        let timer = null, longPressFired = false, swipeActive = false, swipeCommitted = false, startX = 0, startY = 0, deltaX = 0;
-
-        const clearTimer = () => { if (timer) { clearTimeout(timer); timer = null; } cardEl?.classList.remove("long-pressing"); };
-        const resetSwipeVisuals = () => {
-          swipeActive = false; deltaX = 0;
-          if (cardEl) { cardEl.classList.remove("dragging"); cardEl.style.transform = ""; }
-          wrapEl?.classList.remove("swiping", "swipe-ready");
-        };
-
-        const onStart = (x, y) => {
-          longPressFired = false; swipeActive = false; swipeCommitted = false; startX = x; startY = y; deltaX = 0;
-          cardEl?.classList.add("long-pressing");
-          timer = setTimeout(() => { longPressFired = true; suppressedClickKeys.add(gestureKey); cardEl?.classList.remove("long-pressing"); triggerWalkingCheck(uid); }, LONG_PRESS_MS);
-        };
-
-        const onMove = (x, y, e) => {
-          const dx = x - startX; const dy = y - startY;
-          if (!swipeActive) {
-            if (Math.hypot(dx, dy) > 12) clearTimer();
-            if (dx > 14 && Math.abs(dx) > Math.abs(dy) * 1.25) { swipeActive = true; cardEl?.classList.add("dragging"); wrapEl?.classList.add("swiping"); }
-          }
-          if (swipeActive && cardEl) {
-            if (e && e.cancelable) e.preventDefault();
-            deltaX = Math.max(0, Math.min(140, dx));
-            cardEl.style.transform = `translateX(${deltaX}px)`;
-            wrapEl?.classList.toggle("swipe-ready", deltaX >= SWIPE_TRIGGER_PX);
-          }
-        };
-
-        const onEnd = () => {
-          clearTimer();
-          const shouldTriggerAlarm = swipeActive && deltaX >= SWIPE_TRIGGER_PX;
-          if (swipeActive) { suppressedClickKeys.add(gestureKey); swipeCommitted = shouldTriggerAlarm; }
-          resetSwipeVisuals();
-          if (shouldTriggerAlarm) triggerShortcutAlarm(uid);
-        };
-
-        btn.addEventListener("touchstart", e => { const t = e.touches?.[0]; if (t) onStart(t.clientX, t.clientY); }, { passive: true });
-        btn.addEventListener("touchmove", e => { const t = e.touches?.[0]; if (t) onMove(t.clientX, t.clientY, e); }, { passive: false });
-        btn.addEventListener("touchend", onEnd, { passive: true });
-        btn.addEventListener("touchcancel", () => { clearTimer(); resetSwipeVisuals(); }, { passive: true });
-        btn.addEventListener("mousedown", e => {
-          if (e.button !== 0) return;
-          onStart(e.clientX, e.clientY);
-          const handleMove = ev => onMove(ev.clientX, ev.clientY, null);
-          const handleUp = () => { window.removeEventListener("mousemove", handleMove); window.removeEventListener("mouseup", handleUp); onEnd(); };
-          window.addEventListener("mousemove", handleMove); window.addEventListener("mouseup", handleUp);
-        });
-        btn.addEventListener("contextmenu", e => e.preventDefault());
-        btn.addEventListener("click", () => {
-          if (longPressFired || swipeCommitted || suppressedClickKeys.has(gestureKey)) { suppressedClickKeys.delete(gestureKey); return; }
-          const conn = config.connections.find(c => c.uid === uid);
-          if (!conn) return;
-          setCardCollapsedInGroup(conn, groupId, !isCardCollapsedInGroup(conn, groupId));
-          saveConfig();
-          rerenderFromState();
-        });
-      });
-
-      area.querySelectorAll("[data-transport-mode]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const conn = config.connections.find(c => c.uid === btn.getAttribute("data-uid"));
-          if (!conn) return;
-          conn.activeTransportMode = btn.getAttribute("data-transport-mode");
-          conn.activeDirMode = "all";
-          saveConfig(); rerenderFromState();
-        });
-      });
-
-      area.querySelectorAll("[data-dir-mode]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const conn = config.connections.find(c => c.uid === btn.getAttribute("data-uid"));
-          if (!conn) return;
-          conn.activeDirMode = btn.getAttribute("data-dir-mode");
-          saveConfig(); rerenderFromState();
-        });
-      });
-    }
-
-    function rerenderFromState() {
-      const byUid = new Map();
-      for (const conn of config.connections) {
-        const prev = lastLoadedState.byUid.get(conn.uid);
-        byUid.set(conn.uid, { conn, rawRows: prev?.rawRows || getDemoRows(), error: prev?.error || "" });
-      }
-      renderGroupedCards(byUid, lastLoadedState.mode);
-    }
-
-    function setBadge(type, text) {
-      const el = document.getElementById("statusBadge");
-      el.className = `badge ${type}`;
-      el.textContent = `● ${text}`;
-    }
-
-    function setBanner(html) {
-      const area = document.getElementById("bannerArea");
-      area.innerHTML = html ? `<div class="banner">${html}</div>` : "";
-    }
-
-    function getFetchSpec(conn) {
-      const isInChainGroup = config.groups.some(g => g.mode === "chain" && conn.groupIds.includes(g.id));
-      const hasFilters = Boolean(conn.lineFilter || conn.directionFilter);
-      const requestedLimit = (hasFilters || isInChainGroup) ? 60 : Math.max(30, clampJourneys(conn.maxJourneys, 6));
-      const durationMinutes = (hasFilters || isInChainGroup) ? 120 : 60;
-      const key = `${normalizeExtId(conn.id)}|${requestedLimit}|${durationMinutes}`;
-      return { key, requestedLimit, durationMinutes };
-    }
-
-    async function fetchDepartureBoardDeduped(conn, spec) {
-      if (inFlightFetches.has(spec.key)) {
-        return inFlightFetches.get(spec.key);
-      }
-      const promise = (async () => {
-        const resp = await fetchWithTimeout(buildRequestUrl(buildTargetUrl(conn.id, spec.requestedLimit, spec.durationMinutes)), FETCH_TIMEOUT_MS);
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const data = await resp.json();
-        if (data?.errorCode) throw new Error(`${data.errorText || "API Fehler"} (${data.errorCode})`);
-        const rows = parseDepartures(data);
-        lastGoodFetchByKey.set(spec.key, { rows, fetchedAt: Date.now() });
-        return rows;
-      })().finally(() => {
-        inFlightFetches.delete(spec.key);
-      });
-      inFlightFetches.set(spec.key, promise);
-      return promise;
-    }
-
-    async function loadAll(forceAux = false) {
-      const leadMin = getAlarmLeadMinutes();
-      document.getElementById("appTitle").textContent = config.title || "Frankfurt Abfahrten";
-      document.getElementById("metaLine").textContent = `Stand: ${new Date().toLocaleString("de-DE")} · Swipe rechts: ${leadMin}-Min-Alarm (+Fußweg) · Gedrückt halten: GPS-Fußweg`;
-      syncAuxVisibility();
-      loadWeather(forceAux);
-      loadSp500(forceAux);
-
-      const hasKey = Boolean(config.apiKey && config.apiKey.trim());
-      const byUid = new Map();
-      if (!hasKey) {
-        setBadge("demo", "Demo-Modus");
-        setBanner(`
-          <div class="banner-title">Demo-Modus aktiv</div>
-          <div>Hinterlege deinen RMV API-Key in den Einstellungen.</div>
-          <a href="#" class="banner-link" id="openApiFromBanner">RMV API-Key jetzt eintragen →</a>
-        `);
-        document.getElementById("openApiFromBanner")?.addEventListener("click", e => { e.preventDefault(); openSettings("api"); });
-        for (const conn of config.connections) byUid.set(conn.uid, { conn, rawRows: getDemoRows(), error: "" });
-        renderGroupedCards(byUid, "demo");
-        return;
-      }
-
-      const uniqueSpecs = new Map();
-      for (const conn of config.connections) {
-        const spec = getFetchSpec(conn);
-        if (!uniqueSpecs.has(spec.key)) uniqueSpecs.set(spec.key, { conn, spec });
-      }
-
-      const entries = [...uniqueSpecs.entries()];
-      const settled = await Promise.allSettled(
-        entries.map(([, { conn, spec }]) => fetchDepartureBoardDeduped(conn, spec))
-      );
-
-      const resultsByKey = new Map();
-      let errorCount = 0;
-      let cachedFallbackCount = 0;
-
-      settled.forEach((outcome, idx) => {
-        const [key] = entries[idx];
-        if (outcome.status === "fulfilled") {
-          resultsByKey.set(key, { rows: outcome.value, error: "" });
-        } else {
-          errorCount++;
-          const errMsg = outcome.reason?.name === "AbortError" ? "Timeout (12s)" : (outcome.reason?.message || String(outcome.reason));
-          const cached = lastGoodFetchByKey.get(key);
-          if (cached?.rows?.length) {
-            cachedFallbackCount++;
-            resultsByKey.set(key, { rows: cached.rows, error: `${errMsg} · letzter Live-Stand` });
-          } else {
-            resultsByKey.set(key, { rows: getDemoRows(), error: errMsg });
-          }
-        }
-      });
-
-      for (const conn of config.connections) {
-        const spec = getFetchSpec(conn);
-        const res = resultsByKey.get(spec.key) || { rows: getDemoRows(), error: "" };
-        byUid.set(conn.uid, { conn, rawRows: res.rows, error: res.error });
-      }
-
-      if (errorCount === 0) {
-        setBadge("live", "Live");
-        setBanner("");
-      } else if (cachedFallbackCount === errorCount) {
-        setBadge("live", "Live (Cache)");
-        setBanner(`<div class="banner-title">Teilweise Timeout/Fehler – letzter Live-Stand aktiv</div><div>${errorCount} eindeutige Station(en) konnten gerade nicht aktualisiert werden.</div>`);
-      } else {
-        setBadge("err", "API-Fehler");
-        setBanner(`<div class="banner-title">RMV API Abruf teilweise oder ganz fehlgeschlagen</div><div>Prüfe Stations-IDs, API-Key oder Netzverbindung.</div>`);
-      }
-
-      renderGroupedCards(byUid, errorCount === entries.length && cachedFallbackCount === 0 ? "demo" : "live");
-    }
-
-    function renderGroupsList() {
-      const list = document.getElementById("groupsList");
-      list.innerHTML = config.groups.map((g, idx) => {
-        const orderedConns = getOrderedGroupConnections(g);
-        const chainHtml = g.mode === "chain"
-          ? `<div class="chain-step-list">
-              <div class="field-hint" style="margin-top:0;">Reihenfolge &amp; Fahrzeit zum jeweils nächsten Halt (in Min.):</div>
-              ${orderedConns.map((c, stepIdx) => {
-                const isLast = stepIdx === orderedConns.length - 1;
-                const legVal = clampLegMinutes(g.legMinutes?.[c.uid], 5);
-                return `
-                  <div class="chain-step-row">
-                    <span class="chain-step-name">${stepIdx + 1}. ${escapeHtml(shortStationLabel(c.title))}</span>
-                    ${!isLast ? `<span style="font-size:11px;color:var(--muted);">→</span><input type="number" min="0" max="180" class="chain-leg-input" data-chain-leg="${idx}" data-leg-uid="${escapeHtml(c.uid)}" value="${legVal}" title="Fahrzeit zum nächsten Halt in Minuten" /><span style="font-size:11px;color:var(--muted);">min</span>` : `<span style="font-size:11px;color:var(--muted);">Ziel</span>`}
-                    <button class="btn sm" type="button" data-chain-up="${idx}" data-step-idx="${stepIdx}" ${stepIdx === 0 ? "disabled" : ""}>↑</button>
-                    <button class="btn sm" type="button" data-chain-down="${idx}" data-step-idx="${stepIdx}" ${isLast ? "disabled" : ""}>↓</button>
-                  </div>`;
-              }).join("")}
-            </div>`
-          : "";
-
-        return `
-          <div class="group-cfg-box">
-            <div class="row">
-              <input type="text" value="${escapeHtml(g.name)}" data-group-rename="${idx}" style="flex:1;min-width:140px;" />
-              <select data-group-mode="${idx}" style="width:auto;min-width:138px;">
-                <option value="single" ${g.mode !== "chain" ? "selected" : ""}>Einzelstationen</option>
-                <option value="chain" ${g.mode === "chain" ? "selected" : ""}>Reisekette</option>
-              </select>
-              <button class="btn sm danger" type="button" data-group-del="${idx}" ${config.groups.length <= 1 ? "disabled" : ""}>Löschen</button>
-            </div>
-            ${chainHtml}
-          </div>`;
-      }).join("");
-
-      list.querySelectorAll("[data-group-rename]").forEach(inp => {
-        inp.addEventListener("change", () => {
-          const i = Number(inp.getAttribute("data-group-rename"));
-          const val = inp.value.trim();
-          if (val) { config.groups[i].name = val; saveConfig(); renderConnectionsList(); renderNewConnGroupsBox(); }
-        });
-      });
-
-      list.querySelectorAll("[data-group-mode]").forEach(sel => {
-        sel.addEventListener("change", () => {
-          const i = Number(sel.getAttribute("data-group-mode"));
-          config.groups[i].mode = sel.value === "chain" ? "chain" : "single";
-          saveConfig(); renderGroupsList();
-        });
-      });
-
-      list.querySelectorAll("[data-chain-leg]").forEach(inp => {
-        inp.addEventListener("change", () => {
-          const gIdx = Number(inp.getAttribute("data-chain-leg"));
-          const uid = inp.getAttribute("data-leg-uid");
-          const val = clampLegMinutes(inp.value, 5);
-          inp.value = String(val);
-          if (!config.groups[gIdx].legMinutes) config.groups[gIdx].legMinutes = {};
-          config.groups[gIdx].legMinutes[uid] = val;
-          saveConfig();
-        });
-      });
-
-      list.querySelectorAll("[data-chain-up]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const gIdx = Number(btn.getAttribute("data-chain-up"));
-          const sIdx = Number(btn.getAttribute("data-step-idx"));
-          if (sIdx <= 0) return;
-          const order = getOrderedGroupConnections(config.groups[gIdx]).map(c => c.uid);
-          [order[sIdx - 1], order[sIdx]] = [order[sIdx], order[sIdx - 1]];
-          config.groups[gIdx].chainOrder = order;
-          saveConfig(); renderGroupsList();
-        });
-      });
-
-      list.querySelectorAll("[data-chain-down]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const gIdx = Number(btn.getAttribute("data-chain-down"));
-          const sIdx = Number(btn.getAttribute("data-step-idx"));
-          const order = getOrderedGroupConnections(config.groups[gIdx]).map(c => c.uid);
-          if (sIdx >= order.length - 1) return;
-          [order[sIdx], order[sIdx + 1]] = [order[sIdx + 1], order[sIdx]];
-          config.groups[gIdx].chainOrder = order;
-          saveConfig(); renderGroupsList();
-        });
-      });
-
-      list.querySelectorAll("[data-group-del]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const i = Number(btn.getAttribute("data-group-del"));
-          if (config.groups.length <= 1) return;
-          const removedId = config.groups[i].id;
-          config.groups.splice(i, 1);
-          const fallbackId = config.groups[0].id;
-          for (const conn of config.connections) {
-            conn.groupIds = conn.groupIds.filter(gid => gid !== removedId);
-            if (!conn.groupIds.length) conn.groupIds = [fallbackId];
-          }
-          saveConfig(); renderGroupsList(); renderConnectionsList(); renderNewConnGroupsBox();
-        });
-      });
-    }
-
-    function renderNewConnGroupsBox() {
-      const box = document.getElementById("newConnGroupsBox");
-      if (!box) return;
-      box.innerHTML = config.groups.map((g, idx) => `
-        <label class="group-chip">
-          <input type="checkbox" data-new-conn-group="${escapeHtml(g.id)}" ${idx === 0 ? "checked" : ""} />
-          <span>${escapeHtml(g.name)}</span>
-        </label>
-      `).join("");
-    }
-
-    function renderConnectionsList() {
-      const list = document.getElementById("connectionsList");
-      list.innerHTML = config.connections.map((c, idx) => {
-        const chipsHtml = config.groups.map(g => {
-          const checked = c.groupIds.includes(g.id) ? "checked" : "";
-          return `<label class="group-chip"><input type="checkbox" data-conn-group-idx="${idx}" data-group-id="${escapeHtml(g.id)}" ${checked} /><span>${escapeHtml(g.name)}</span></label>`;
-        }).join("");
-
-        return `
-          <div class="conn-card">
-            <div class="conn-top">
-              <div>
-                <strong>${escapeHtml(c.title)}</strong><br/>
-                <span style="color:var(--muted);font-size:12px;">${escapeHtml(c.subtitle || "")} · ID ${escapeHtml(c.id)}</span>
-              </div>
-              <div class="conn-actions">
-                <button class="btn sm" data-up="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
-                <button class="btn sm" data-down="${idx}" ${idx === config.connections.length - 1 ? "disabled" : ""}>↓</button>
-                <button class="btn sm danger" data-del="${idx}" ${config.connections.length <= 1 ? "disabled" : ""}>Löschen</button>
-              </div>
-            </div>
-            <div class="field"><label>Gruppen</label><div class="group-chips">${chipsHtml}</div></div>
-            <div class="grid-2">
-              <div><label>Max. Abfahrten (1–100)</label><input type="number" min="1" max="100" data-max="${idx}" value="${escapeHtml(c.maxJourneys ?? 6)}" /></div>
-              <div><label>Linien-Filter (Komma)</label><input type="text" data-lines="${idx}" value="${escapeHtml(c.lineFilter || "")}" /></div>
-            </div>
-            <div style="margin-top:8px;"><label>Richtungs-Filter dauerhaft (Komma)</label><input type="text" data-dirs="${idx}" value="${escapeHtml(c.directionFilter || "")}" /></div>
-            <div class="grid-2" style="margin-top:8px;">
-              <div><label>Toggle Richtung A (optional)</label><input type="text" data-dir-a="${idx}" value="${escapeHtml(c.dirPresetA || "")}" /></div>
-              <div><label>Toggle Richtung B (optional)</label><input type="text" data-dir-b="${idx}" value="${escapeHtml(c.dirPresetB || "")}" /></div>
-            </div>
-          </div>`;
-      }).join("");
-
-      list.querySelectorAll("[data-conn-group-idx]").forEach(chk => {
-        chk.addEventListener("change", () => {
-          const i = Number(chk.getAttribute("data-conn-group-idx"));
-          const gid = chk.getAttribute("data-group-id");
-          const conn = config.connections[i];
-          if (!conn) return;
-          const set = new Set(conn.groupIds);
-          if (chk.checked) set.add(gid); else set.delete(gid);
-          if (!set.size) { set.add(config.groups[0].id); chk.checked = true; }
-          conn.groupIds = [...set];
-          saveConfig(); renderGroupsList();
-        });
-      });
-
-      list.querySelectorAll("[data-up]").forEach(btn => btn.addEventListener("click", () => {
-        const i = Number(btn.getAttribute("data-up")); if (i <= 0) return;
-        [config.connections[i - 1], config.connections[i]] = [config.connections[i], config.connections[i - 1]];
-        saveConfig(); renderConnectionsList();
-      }));
-      list.querySelectorAll("[data-down]").forEach(btn => btn.addEventListener("click", () => {
-        const i = Number(btn.getAttribute("data-down")); if (i >= config.connections.length - 1) return;
-        [config.connections[i], config.connections[i + 1]] = [config.connections[i + 1], config.connections[i]];
-        saveConfig(); renderConnectionsList();
-      }));
-      list.querySelectorAll("[data-del]").forEach(btn => btn.addEventListener("click", () => {
-        const i = Number(btn.getAttribute("data-del")); if (config.connections.length <= 1) return;
-        config.connections.splice(i, 1); saveConfig(); renderGroupsList(); renderConnectionsList();
-      }));
-      list.querySelectorAll("[data-max]").forEach(inp => inp.addEventListener("change", () => {
-        const i = Number(inp.getAttribute("data-max")); const val = clampJourneys(inp.value, 6);
-        inp.value = String(val); config.connections[i].maxJourneys = val; saveConfig();
-      }));
-      list.querySelectorAll("[data-lines]").forEach(inp => inp.addEventListener("change", () => { config.connections[Number(inp.getAttribute("data-lines"))].lineFilter = inp.value.trim(); saveConfig(); }));
-      list.querySelectorAll("[data-dirs]").forEach(inp => inp.addEventListener("change", () => { config.connections[Number(inp.getAttribute("data-dirs"))].directionFilter = inp.value.trim(); saveConfig(); }));
-      list.querySelectorAll("[data-dir-a]").forEach(inp => inp.addEventListener("change", () => { config.connections[Number(inp.getAttribute("data-dir-a"))].dirPresetA = inp.value.trim(); saveConfig(); }));
-      list.querySelectorAll("[data-dir-b]").forEach(inp => inp.addEventListener("change", () => { config.connections[Number(inp.getAttribute("data-dir-b"))].dirPresetB = inp.value.trim(); saveConfig(); }));
-    }
-
-    function openSettings(tab = "connections") {
-      document.getElementById("apiKeyInput").value = config.apiKey || "";
-      document.getElementById("alarmLeadInput").value = String(getAlarmLeadMinutes());
-      document.getElementById("showWeatherCheckbox").checked = config.showWeather !== false;
-      document.getElementById("showSp500Checkbox").checked = config.showSp500 !== false;
-      document.getElementById("proxyModeSelect").value = FIXED_PROXY_MODE;
-      document.getElementById("customProxyInput").value = FIXED_WORKER_URL;
-      renderGroupsList();
-      renderNewConnGroupsBox();
-      renderConnectionsList();
-      switchTab(tab);
-      document.getElementById("settingsModal").classList.add("open");
-    }
-
-    function switchTab(tab) {
-      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
-      document.getElementById("tab-connections").classList.toggle("hidden", tab !== "connections");
-      document.getElementById("tab-api").classList.toggle("hidden", tab !== "api");
-    }
-
-    document.getElementById("addGroupBtn").addEventListener("click", () => {
-      const inp = document.getElementById("newGroupNameInput");
-      const name = inp.value.trim();
-      if (!name) return;
-      const id = `grp_${Date.now().toString(36)}`;
-      config.groups.push({ id, name, mode: "single", collapsed: false, chainOrder: [], legMinutes: {} });
-      inp.value = "";
-      saveConfig(); renderGroupsList(); renderNewConnGroupsBox(); renderConnectionsList();
-    });
-
-    document.getElementById("expandAllBtn").addEventListener("click", () => {
-      config.groups.forEach(g => { g.collapsed = false; });
-      config.connections.forEach(c => { c.collapsed = false; c.cardCollapsedByGroup = {}; });
-      saveConfig(); rerenderFromState();
-    });
-
-    document.getElementById("collapseAllBtn").addEventListener("click", () => {
-      config.groups.forEach(g => { g.collapsed = true; });
-      config.connections.forEach(c => { c.collapsed = true; c.cardCollapsedByGroup = {}; });
-      saveConfig(); rerenderFromState();
-    });
-
-    document.getElementById("settingsBtn").addEventListener("click", () => openSettings("connections"));
-    document.getElementById("closeSettingsBtn").addEventListener("click", () => { document.getElementById("settingsModal").classList.remove("open"); loadAll(false); });
-    document.getElementById("refreshBtn").addEventListener("click", () => loadAll(true));
-    document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
-    document.getElementById("stationSearchBtn").addEventListener("click", runStationSearch);
-    document.getElementById("stationSearchInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runStationSearch(); } });
-
-    document.getElementById("exportJsonBtn").addEventListener("click", () => {
-      document.getElementById("ioJsonTextarea").value = JSON.stringify(buildExportPayload(), null, 2);
-      setIoStatus(`${config.groups.length} Gruppen & ${config.connections.length} Verbindungen exportiert.`, "ok");
-    });
-
-    document.getElementById("copyJsonBtn").addEventListener("click", async () => {
-      const area = document.getElementById("ioJsonTextarea");
-      if (!area.value.trim()) area.value = JSON.stringify(buildExportPayload(), null, 2);
-      try { await navigator.clipboard.writeText(area.value); setIoStatus("JSON in die Zwischenablage kopiert.", "ok"); }
-      catch (_) { area.select(); document.execCommand("copy"); setIoStatus("JSON markiert/kopiert.", "ok"); }
-    });
-
-    document.getElementById("downloadJsonBtn").addEventListener("click", () => {
-      const jsonStr = document.getElementById("ioJsonTextarea").value.trim() || JSON.stringify(buildExportPayload(), null, 2);
-      const blob = new Blob([jsonStr], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url; a.download = `rmv-verbindungen-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-      setIoStatus("JSON-Datei heruntergeladen.", "ok");
-    });
-
-    document.getElementById("importFileInput").addEventListener("change", async e => {
-      const file = e.target.files?.[0]; if (!file) return;
-      try { document.getElementById("ioJsonTextarea").value = await file.text(); setIoStatus(`Datei "${file.name}" geladen. Jetzt Ersetzen oder Anhängen wählen.`, "ok"); }
-      catch (err) { setIoStatus(`Datei konnte nicht gelesen werden: ${err?.message || err}`, "err"); }
-      finally { e.target.value = ""; }
-    });
-
-    function applyImport(appendMode) {
-      const raw = document.getElementById("ioJsonTextarea").value.trim();
-      if (!raw) { setIoStatus("Bitte zuerst JSON einfügen oder eine Datei laden.", "err"); return; }
-      try {
-        const imported = parseImportedData(raw);
-        if (appendMode) {
-          const existingIds = new Set(config.groups.map(g => g.id));
-          for (const g of imported.groups) { if (!existingIds.has(g.id)) { config.groups.push(g); existingIds.add(g.id); } }
-          const validIds = new Set(config.groups.map(g => g.id));
-          const added = imported.rawConnections.map((c, i) => normalizeConnection({ ...c, uid: `imp_${Date.now()}_${i}` }, validIds, i)).filter(c => c.id);
-          config.connections = [...config.connections, ...added];
-          setIoStatus(`${added.length} Verbindungen angehängt.`, "ok");
-        } else {
-          const migrated = ensureGroupsAndConnections(imported.groups, imported.rawConnections);
-          config.groups = migrated.groups;
-          config.connections = migrated.connections;
-          if (imported.title) config.title = imported.title;
-          setIoStatus(`${config.groups.length} Gruppen & ${config.connections.length} Verbindungen importiert.`, "ok");
-        }
-        saveConfig(); renderGroupsList(); renderNewConnGroupsBox(); renderConnectionsList();
-      } catch (err) { setIoStatus(`Import fehlgeschlagen: ${err?.message || err}`, "err"); }
-    }
-
-    document.getElementById("importReplaceBtn").addEventListener("click", () => applyImport(false));
-    document.getElementById("importAppendBtn").addEventListener("click", () => applyImport(true));
-
-    document.getElementById("toggleKeyBtn").addEventListener("click", () => {
-      const inp = document.getElementById("apiKeyInput");
-      const isPwd = inp.type === "password";
-      inp.type = isPwd ? "text" : "password";
-      document.getElementById("toggleKeyBtn").textContent = isPwd ? "Verbergen" : "Anzeigen";
-    });
-
-    document.getElementById("addConnBtn").addEventListener("click", () => {
-      const titleEl = document.getElementById("connTitle");
-      const title = titleEl.value.trim();
-      const id = document.getElementById("connId").value.trim();
-      if (!title || !id) return;
-      const selectedGroups = [...document.querySelectorAll("[data-new-conn-group]:checked")].map(el => el.getAttribute("data-new-conn-group"));
-      const lat = parseCoord(titleEl.dataset.lat);
-      const lon = parseCoord(titleEl.dataset.lon);
-      const valid = isValidCoordPair(lat, lon);
-      const fallback = FALLBACK_COORDS[id];
-      config.connections.push(normalizeConnection({
-        uid: `conn_${Date.now().toString(36)}`,
-        id,
-        title,
-        subtitle: document.getElementById("connSubtitle").value.trim(),
-        groupIds: selectedGroups.length ? selectedGroups : [config.groups[0].id],
-        maxJourneys: clampJourneys(document.getElementById("connMax").value, 6),
-        lineFilter: document.getElementById("connLineFilter").value.trim(),
-        directionFilter: document.getElementById("connDirFilter").value.trim(),
-        dirPresetA: document.getElementById("connDirA").value.trim(),
-        dirPresetB: document.getElementById("connDirB").value.trim(),
-        activeDirMode: "all", activeTransportMode: "all", collapsed: true,
-        lat: valid ? lat : (fallback ? fallback.lat : null),
-        lon: valid ? lon : (fallback ? fallback.lon : null)
-      }));
-      saveConfig();
-      titleEl.value = ""; titleEl.dataset.lat = ""; titleEl.dataset.lon = "";
-      document.getElementById("connSubtitle").value = ""; document.getElementById("connId").value = "";
-      renderGroupsList(); renderConnectionsList();
-    });
-
-    function persistApiTabSettings() {
-      const leadInput = document.getElementById("alarmLeadInput");
-      const leadMin = clampAlarmLead(leadInput.value, DEFAULT_ALARM_LEAD_MINUTES);
-      leadInput.value = String(leadMin);
-      config.apiKey = document.getElementById("apiKeyInput").value.trim();
-      config.alarmLeadMinutes = leadMin;
-      config.showWeather = document.getElementById("showWeatherCheckbox").checked;
-      config.showSp500 = document.getElementById("showSp500Checkbox").checked;
-      saveConfig();
-    }
-
-    document.getElementById("saveApiBtn").addEventListener("click", () => { persistApiTabSettings(); document.getElementById("settingsModal").classList.remove("open"); loadAll(false); });
-    document.getElementById("testApiBtn").addEventListener("click", async () => {
-      persistApiTabSettings();
-      const diag = document.getElementById("diagBox");
-      diag.classList.remove("hidden"); diag.textContent = "Teste Verbindung …";
-      try {
-        const resp = await fetchWithTimeout(buildRequestUrl(buildTargetUrl(config.connections[0]?.id || "3000001", 2)), FETCH_TIMEOUT_MS);
-        diag.textContent = `HTTP ${resp.status}\nAntwort: ${(await resp.text()).slice(0, 280)}`;
-      } catch (err) { diag.textContent = `Fehler: ${err?.message || String(err)}`; }
-    });
-
-    loadAll(false);
-    setInterval(() => loadAll(false), 60000);
-  </script>
-</body>
-</html>
+              <div class="group-preview-
