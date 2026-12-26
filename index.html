@@ -25,7 +25,7 @@
     body {
       margin: 0;
       padding:
-        calc(18px + env(safe-area-inset-top, 0px))
+        calc(16px + env(safe-area-inset-top, 0px))
         calc(12px + env(safe-area-inset-right, 0px))
         calc(54px + env(safe-area-inset-bottom, 0px))
         calc(12px + env(safe-area-inset-left, 0px));
@@ -40,39 +40,54 @@
     .top {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
+      align-items: center;
+      gap: 8px;
       margin-bottom: 10px;
     }
 
     h1 {
       margin: 0;
-      font-size: 28px;
+      font-size: 22px;
       font-weight: 800;
       letter-spacing: -0.025em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+      flex: 1 1 auto;
     }
 
-    .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+      align-items: center;
+    }
 
     button.icon-btn {
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
-      font-size: 18px;
+      font-size: 17px;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
     }
 
     button.pill-btn {
-      height: 42px;
-      padding: 0 12px;
-      border-radius: 12px;
+      height: 38px;
+      padding: 0 10px;
+      border-radius: 11px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--muted);
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
@@ -169,7 +184,7 @@
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 12px;
+      gap: 10px;
       background: transparent;
       border: none;
       color: var(--text);
@@ -178,6 +193,15 @@
       cursor: pointer;
       user-select: none;
       -webkit-user-select: none;
+    }
+
+    .group-toggle > .card-toggle-main {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .group-toggle > .chevron {
+      margin-top: 2px;
     }
 
     .group-title-row {
@@ -217,13 +241,14 @@
       display: flex;
       flex-direction: column;
       gap: 5px;
+      width: 100%;
     }
 
     .group-preview-row {
-      display: flex;
+      display: grid;
+      grid-template-columns: minmax(0, 86px) auto minmax(0, 1fr) auto;
       align-items: center;
-      flex-wrap: nowrap;
-      gap: 5px;
+      gap: 6px;
       font-size: 11.5px;
       color: #cbd5e1;
       background: var(--bg);
@@ -231,8 +256,11 @@
       border-radius: 10px;
       padding: 5px 8px;
       line-height: 1.25;
-      max-width: 100%;
-      overflow: hidden;
+      width: 100%;
+    }
+
+    .group-preview-row.single-row {
+      grid-template-columns: minmax(0, 96px) auto minmax(0, 1fr);
     }
 
     .group-preview-row.warn { border-color: rgba(245, 158, 11, 0.45); }
@@ -251,15 +279,12 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 30%;
-      flex: 0 1 auto;
     }
 
     .group-preview-row strong {
       color: #4ade80;
       font-weight: 800;
       white-space: nowrap;
-      flex-shrink: 0;
     }
 
     .group-preview-row.warn strong { color: #fbbf24; }
@@ -267,7 +292,14 @@
 
     .group-preview-main {
       min-width: 0;
-      flex: 1 1 auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .group-preview-span2 {
+      grid-column: 2 / 4;
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -279,7 +311,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      align-self: center;
+      justify-self: end;
       margin: 0;
       font-family: inherit;
       font-size: 10.5px;
@@ -287,7 +319,6 @@
       padding: 2px 7px;
       border-radius: 999px;
       white-space: nowrap;
-      flex-shrink: 0;
       line-height: 1.25;
     }
 
@@ -360,7 +391,7 @@
 
     .group-section.collapsed .group-body { display: none; }
 
-    .group-section.open .chevron {
+    .group-section.open .group-toggle > .chevron {
       transform: rotate(180deg);
       border-color: var(--accent);
     }
@@ -2229,7 +2260,13 @@
       return s;
     }
 
-    function compactLabel(dir) { return String(dir || "").replace(/^Frankfurt\s*\(Main\)\s*/i, "").trim(); }
+    function compactLabel(dir) {
+      return String(dir || "")
+        .replace(/^Frankfurt\s*\(Main\)\s*/i, "")
+        .replace(/\s+Hauptbahnhof$/i, " Hbf")
+        .replace(/\s+Bahnhof$/i, " Bf")
+        .trim();
+    }
 
     function shortStationLabel(title) {
       return String(title || "")
@@ -2564,7 +2601,7 @@
 
     function buildGroupPreview(grp, groupConns, byUid, mode, chainSteps) {
       if (!groupConns.length) {
-        return `<div class="group-preview-list"><div class="group-preview-row"><span class="group-preview-main" style="color:var(--muted);">Keine Abfahrten</span></div></div>`;
+        return `<div class="group-preview-list"><div class="group-preview-row single-row"><span class="group-preview-station">–</span><span class="group-preview-span2" style="color:var(--muted);">Keine Abfahrten</span></div></div>`;
       }
       const tag = mode === "live" ? "Live" : "Demo";
 
@@ -2575,7 +2612,7 @@
           const isLocked = Boolean(step?.locked);
 
           if (step?.status === "pre_lock") {
-            return `<div class="group-preview-row pre-lock"><span class="group-preview-station">${station}</span><span class="group-preview-main" style="color:var(--muted);">Vor fixiertem Halt</span><span class="buffer-pill lock">Vorher</span></div>`;
+            return `<div class="group-preview-row pre-lock"><span class="group-preview-station">${station}</span><span class="group-preview-span2" style="color:var(--muted);">Vor fixiertem Halt</span><span class="buffer-pill lock">Vorher</span></div>`;
           }
 
           if (step?.status === "locked_expired") {
@@ -2584,7 +2621,7 @@
           }
 
           if (!step || step.status === "missing" || step.status === "unreached") {
-            return `<div class="group-preview-row miss"><span class="group-preview-station">${station}</span><span class="group-preview-main" style="color:var(--muted);">Wartet auf vorherigen Halt</span><span class="buffer-pill miss">Offen</span></div>`;
+            return `<div class="group-preview-row miss"><span class="group-preview-station">${station}</span><span class="group-preview-span2" style="color:var(--muted);">Wartet auf vorherigen Halt</span><span class="buffer-pill miss">Offen</span></div>`;
           }
 
           if (step.status === "no_dep" || step.status === "no_connection") {
@@ -2627,13 +2664,13 @@
       const rowsHtml = groupConns.map(conn => {
         const entry = byUid.get(conn.uid);
         const station = escapeHtml(shortStationLabel(conn.title));
-        if (!entry) return `<div class="group-preview-row"><span class="group-preview-station">${station}</span><span class="group-preview-main" style="color:var(--muted);">–</span></div>`;
+        if (!entry) return `<div class="group-preview-row single-row"><span class="group-preview-station">${station}</span><span class="group-preview-span2" style="color:var(--muted);">–</span></div>`;
         const view = applyConnectionFilters(entry.rawRows, conn);
         const next = view.rows.find(r => !r.cancelled) || view.rows[0];
-        if (!next) return `<div class="group-preview-row"><span class="group-preview-station">${station}</span><span class="group-preview-main" style="color:var(--muted);">Keine passenden Abfahrten</span></div>`;
+        if (!next) return `<div class="group-preview-row single-row"><span class="group-preview-station">${station}</span><span class="group-preview-span2" style="color:var(--muted);">Keine passenden Abfahrten</span></div>`;
         const dep = next.min === 0 && !next.cancelled ? "Jetzt" : `${next.min} min`;
         const main = `${next.line} → ${compactLabel(next.direction)} (${tag})`;
-        return `<div class="group-preview-row"><span class="group-preview-station">${station}</span><strong>${escapeHtml(dep)}</strong><span class="group-preview-main">${escapeHtml(main)}</span></div>`;
+        return `<div class="group-preview-row single-row"><span class="group-preview-station">${station}</span><strong>${escapeHtml(dep)}</strong><span class="group-preview-main">${escapeHtml(main)}</span></div>`;
       }).join("");
       return `<div class="group-preview-list">${rowsHtml}</div>`;
     }
@@ -2748,7 +2785,7 @@
 
         return `
           <section class="group-section ${isGroupCollapsed ? "collapsed" : "open"}" data-group-section="${escapeHtml(grp.id)}">
-            <button type="button" class="group-toggle" data-toggle-group="${escapeHtml(grp.id)}" aria-expanded="${!isGroupCollapsed}">
+            <div role="button" tabindex="0" class="group-toggle" data-toggle-group="${escapeHtml(grp.id)}" aria-expanded="${!isGroupCollapsed}">
               <div class="card-toggle-main">
                 <div class="group-title-row">
                   <h2 class="group-title">${escapeHtml(grp.name)}</h2>
@@ -2758,7 +2795,7 @@
                 ${buildGroupPreview(grp, groupConns, byUid, mode, chainSteps)}
               </div>
               <span class="chevron" aria-hidden="true">▾</span>
-            </button>
+            </div>
             <div class="group-body">${cardsHtml}</div>
           </section>`;
       }).join("");
@@ -2773,14 +2810,22 @@
         });
       });
 
-      area.querySelectorAll("[data-toggle-group]").forEach(btn => {
-        btn.addEventListener("click", e => {
+      area.querySelectorAll("[data-toggle-group]").forEach(el => {
+        const toggleFn = e => {
           if (e.target.closest("[data-lock-group]")) return;
-          const gid = btn.getAttribute("data-toggle-group");
+          const gid = el.getAttribute("data-toggle-group");
           const grp = config.groups.find(g => g.id === gid);
           if (!grp) return;
           grp.collapsed = grp.collapsed !== true;
           saveConfig(); rerenderFromState();
+        };
+        el.addEventListener("click", toggleFn);
+        el.addEventListener("keydown", e => {
+          if (e.key === "Enter" || e.key === " ") {
+            if (e.target.closest("[data-lock-group]")) return;
+            e.preventDefault();
+            toggleFn(e);
+          }
         });
       });
 
