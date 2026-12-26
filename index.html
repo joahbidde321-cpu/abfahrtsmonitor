@@ -1120,6 +1120,7 @@
     const BOARD_CACHE_TTL_MS = 90 * 1000;
     const QUOTA_STOP_DURATION_MS = 30 * 60 * 1000;
     const POLL_INTERVAL_MS = 3 * 60 * 1000;
+    const CHAIN_SKIP_FIRST_WALK_MIN = 15;
 
     const WEATHER_CACHE_KEY = "ffm_weather_cache_v1";
     const WEATHER_TTL_MS = 15 * 60 * 1000;
@@ -1795,6 +1796,19 @@
       }[m]));
     }
 
+    function parseFilterList(text) { return String(text || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean); }
+    function normalizeLineToken(value) { return String(value || "").toLowerCase().replace(/^(tram|str|bus)\s+/i, "").replace(/\s+/g, ""); }
+
+    function detectTransportCategory(line) {
+      const raw = String(line || "").trim().toLowerCase();
+      if (/^s\s*\d/i.test(raw)) return "s";
+      if (/^u\s*\d/i.test(raw)) return "u";
+      if (/^(tram|str)\b/i.test(raw)) return "tram";
+      if (/^(bus|sev|n)\b/i.test(raw)) return "bus";
+      if (/^(re|rb|ice|ic|ec|ece|fex|s-bahn)\b/i.test(raw)) return "rail";
+      return "bus";
+    }
+
     function deriveRmvProductBitmask(lineFilter) {
       const tokens = parseFilterList(lineFilter);
       if (!tokens.length) return 0;
@@ -2112,19 +2126,6 @@
         .trim();
     }
 
-    function parseFilterList(text) { return String(text || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean); }
-    function normalizeLineToken(value) { return String(value || "").toLowerCase().replace(/^(tram|str|bus)\s+/i, "").replace(/\s+/g, ""); }
-
-    function detectTransportCategory(line) {
-      const raw = String(line || "").trim().toLowerCase();
-      if (/^s\s*\d/i.test(raw)) return "s";
-      if (/^u\s*\d/i.test(raw)) return "u";
-      if (/^(tram|str)\b/i.test(raw)) return "tram";
-      if (/^(bus|sev|n)\b/i.test(raw)) return "bus";
-      if (/^(re|rb|ice|ic|ec|ece|fex|s-bahn)\b/i.test(raw)) return "rail";
-      return "bus";
-    }
-
     function filterBaseRows(rows, conn) {
       const lineFilters = parseFilterList(conn.lineFilter);
       const dirFilters = parseFilterList(conn.directionFilter);
@@ -2247,44 +2248,54 @@
       return `⏰ Wecker in ${next.min - leadMin} min (${leadLabel} vorher)${skipTag}`;
     }
 
-    function evaluateGroupChain(grp, groupConns, byUid) {
+    function simulateChainFromIndex(groupConns, byUid, legMinutesMap, startIndex = 0, startOffsetMin = 0) {
       const stepsByUid = new Map();
       let earliestArrivalMin = null;
       let brokenChain = false;
 
-      groupConns.forEach((conn, idx) => {
+      for (let idx = startIndex; idx < groupConns.length; idx++) {
+        const conn = groupConns[idx];
         const entry = byUid.get(conn.uid);
-        const legMinutes = clampLegMinutes(grp.legMinutes?.[conn.uid], 5);
+        const legMinutes = clampLegMinutes(legMinutesMap?.[conn.uid], 5);
 
         if (!entry) {
           stepsByUid.set(conn.uid, { status: "missing", arrivalMin: earliestArrivalMin, legMinutes });
           brokenChain = true;
-          return;
+          continue;
         }
 
         const view = applyConnectionFilters(entry.rawRows, conn);
         const validRows = (view.allActiveRows || []).filter(r => !r.cancelled && Number.isFinite(Number(r.min)));
 
-        if (idx === 0) {
-          const walk = walkInfoByStationId.get(conn.id);
-          const minStart = walk && !walk.error && !walk.loading && Number.isFinite(Number(walk.minutes))
-            ? Math.max(0, Math.round(Number(walk.minutes)))
-            : 0;
+        if (idx === startIndex) {
+          const walk = startIndex === 0 ? walkInfoByStationId.get(conn.id) : null;
+          const minStart = startIndex > 0
+            ? Math.max(0, Math.round(Number(startOffsetMin) || 0))
+            : (walk && !walk.error && !walk.loading && Number.isFinite(Number(walk.minutes))
+                ? Math.max(0, Math.round(Number(walk.minutes)))
+                : 0);
+
           const chosen = validRows.find(r => Number(r.min) >= minStart) || validRows[0] || null;
           if (!chosen) {
             stepsByUid.set(conn.uid, { status: "no_dep", arrivalMin: null, legMinutes });
             brokenChain = true;
-            return;
+            continue;
           }
           const bufferMin = minStart > 0 ? Number(chosen.min) - minStart : null;
-          stepsByUid.set(conn.uid, { status: "start", row: chosen, arrivalMin: null, bufferMin, legMinutes });
+          stepsByUid.set(conn.uid, {
+            status: startIndex > 0 ? "alt_start" : "start",
+            row: chosen,
+            arrivalMin: null,
+            bufferMin,
+            legMinutes
+          });
           earliestArrivalMin = Number(chosen.min) + legMinutes;
-          return;
+          continue;
         }
 
         if (brokenChain || earliestArrivalMin === null) {
           stepsByUid.set(conn.uid, { status: "unreached", arrivalMin: null, legMinutes });
-          return;
+          continue;
         }
 
         const arrivalMin = earliestArrivalMin;
@@ -2292,7 +2303,7 @@
         if (!chosen) {
           stepsByUid.set(conn.uid, { status: "no_connection", arrivalMin, legMinutes });
           brokenChain = true;
-          return;
+          continue;
         }
 
         const bufferMin = Number(chosen.min) - arrivalMin;
@@ -2304,9 +2315,44 @@
           legMinutes
         });
         earliestArrivalMin = Number(chosen.min) + legMinutes;
-      });
+      }
 
       return stepsByUid;
+    }
+
+    function evaluateGroupChain(grp, groupConns, byUid) {
+      return simulateChainFromIndex(groupConns, byUid, grp.legMinutes || {}, 0, 0);
+    }
+
+    function evaluateFasterWalkAlternative(grp, groupConns, byUid, primarySteps) {
+      if (grp.mode !== "chain" || groupConns.length < 3) return null;
+
+      const walkMin = clampLegMinutes(CHAIN_SKIP_FIRST_WALK_MIN, 15);
+      const altSteps = simulateChainFromIndex(groupConns, byUid, grp.legMinutes || {}, 1, walkMin);
+
+      const lastConn = groupConns[groupConns.length - 1];
+      const primaryLast = primarySteps.get(lastConn.uid);
+      const altLast = altSteps.get(lastConn.uid);
+      const primaryEnd = primaryLast?.row?.min;
+      const altEnd = altLast?.row?.min;
+
+      if (!Number.isFinite(primaryEnd) || !Number.isFinite(altEnd)) return null;
+      const savedMin = primaryEnd - altEnd;
+      if (savedMin <= 0) return null;
+
+      const secondConn = groupConns[1];
+      const altSecond = altSteps.get(secondConn.uid);
+      if (!altSecond?.row) return null;
+
+      return {
+        walkMin,
+        savedMin,
+        targetLabel: shortStationLabel(secondConn.title),
+        depTime: altSecond.row.time,
+        line: altSecond.row.line,
+        endTime: altLast.row.time,
+        tightBuffer: Number(altLast.bufferMin) < TIGHT_BUFFER_MIN
+      };
     }
 
     function buildGroupPreview(grp, groupConns, byUid, mode, chainSteps) {
@@ -2341,7 +2387,13 @@
           }
           return `<div class="group-preview-row ${rowCls}"><span class="group-preview-station">${station}</span><strong>${escapeHtml(timeLabel)}</strong><span class="group-preview-main">${escapeHtml(main)}</span>${pillHtml}</div>`;
         }).join("");
-        return `<div class="group-preview-list">${rowsHtml}</div>`;
+
+        const alt = evaluateFasterWalkAlternative(grp, groupConns, byUid, chainSteps);
+        const altHtml = alt
+          ? `<div class="chain-note ${alt.tightBuffer ? "tight" : ""}">⚡ Schneller: ${alt.walkMin}m zu Fuß → ${escapeHtml(alt.targetLabel)} (${escapeHtml(alt.line)} ${escapeHtml(alt.depTime)}) · Ziel ca. ${escapeHtml(alt.endTime)} (-${alt.savedMin}m)</div>`
+          : "";
+
+        return `<div class="group-preview-list">${rowsHtml}</div>${altHtml}`;
       }
 
       const rowsHtml = groupConns.map(conn => {
