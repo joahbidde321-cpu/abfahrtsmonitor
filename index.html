@@ -176,11 +176,30 @@
       -webkit-user-select: none;
     }
 
+    .group-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .group-title {
       margin: 0;
       font-size: 21px;
       font-weight: 800;
       letter-spacing: -0.02em;
+    }
+
+    .group-mode-tag {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      background: rgba(59, 130, 246, 0.14);
+      color: #93c5fd;
     }
 
     .group-sub {
@@ -190,10 +209,10 @@
     }
 
     .group-preview-list {
-      margin-top: 7px;
+      margin-top: 8px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
     }
 
     .group-preview-row {
@@ -205,9 +224,17 @@
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 4px 9px;
+      padding: 5px 9px;
       line-height: 1.25;
       max-width: 100%;
+    }
+
+    .group-preview-row.warn {
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+
+    .group-preview-row.miss {
+      border-color: rgba(239, 68, 68, 0.42);
     }
 
     .group-preview-station {
@@ -224,11 +251,76 @@
       flex-shrink: 0;
     }
 
+    .group-preview-row.warn strong {
+      color: #fbbf24;
+    }
+
+    .group-preview-row.miss strong {
+      color: #f87171;
+    }
+
     .group-preview-main {
       min-width: 0;
+      flex: 1;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .buffer-pill {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .buffer-pill.ok {
+      background: rgba(22, 163, 74, 0.18);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+
+    .buffer-pill.tight {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    .buffer-pill.start {
+      background: rgba(59, 130, 246, 0.16);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+    }
+
+    .buffer-pill.miss {
+      background: rgba(239, 68, 68, 0.18);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+
+    .chain-note {
+      margin-top: 7px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid rgba(34, 197, 94, 0.32);
+      background: rgba(22, 163, 74, 0.10);
+      color: #bbf7d0;
+    }
+
+    .chain-note.tight {
+      border-color: rgba(245, 158, 11, 0.38);
+      background: rgba(245, 158, 11, 0.12);
+      color: #fde68a;
+    }
+
+    .chain-note.miss {
+      border-color: rgba(239, 68, 68, 0.38);
+      background: rgba(127, 29, 29, 0.22);
+      color: #fecaca;
     }
 
     .group-body {
@@ -700,6 +792,50 @@
 
     .group-chip input { width: auto; margin: 0; accent-color: var(--accent); }
 
+    .group-cfg-box {
+      padding: 11px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      margin-bottom: 10px;
+    }
+
+    .chain-step-list {
+      margin-top: 9px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .chain-step-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .chain-step-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+
+    .chain-leg-input {
+      width: 66px !important;
+      padding: 5px 8px !important;
+      font-size: 13px !important;
+      text-align: center;
+    }
+
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
 
@@ -834,10 +970,11 @@
 
       <div id="tab-connections">
         <div class="card" style="margin-bottom:14px;">
-          <h2 style="font-size:16px;margin-bottom:10px;">Gruppen verwalten</h2>
+          <h2 style="font-size:16px;margin-bottom:4px;">Gruppen &amp; Reiseketten verwalten</h2>
+          <div class="card-sub" style="margin-bottom:10px;">Im Modus <strong>Reisekette</strong> berechnet die Schnellübersicht automatisch den jeweils ersten erreichbaren Anschluss nach der Fahrzeit zum nächsten Halt.</div>
           <div id="groupsList"></div>
           <div class="row" style="margin-top:8px;">
-            <input id="newGroupNameInput" placeholder="Neue Gruppe, z. B. Arbeit" style="flex:1;" />
+            <input id="newGroupNameInput" placeholder="Neue Gruppe, z. B. Arbeit (Heimfahrt)" style="flex:1;" />
             <button class="btn sm primary" type="button" id="addGroupBtn">Gruppe anlegen</button>
           </div>
         </div>
@@ -976,8 +1113,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "rmv_monitor_config_v3";
-    const LEGACY_STORAGE_KEY = "rmv_monitor_config_v2";
+    const STORAGE_KEY = "rmv_monitor_config_v4";
+    const LEGACY_STORAGE_KEYS = ["rmv_monitor_config_v3", "rmv_monitor_config_v2"];
     const WEATHER_CACHE_KEY = "ffm_weather_cache_v1";
     const WEATHER_TTL_MS = 15 * 60 * 1000;
     const FRANKFURT_WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=50.1109&longitude=8.6821&current=temperature_2m,weather_code,is_day&timezone=Europe%2FBerlin";
@@ -993,6 +1130,7 @@
     const MAX_ALARM_LEAD_MINUTES = 30;
     const SHORTCUT_NAME = "RMV Alarm";
     const FETCH_TIMEOUT_MS = 12000;
+    const TIGHT_BUFFER_MIN = 2;
 
     const MAX_DISPLAY_JOURNEYS = 100;
     const FIXED_PROXY_MODE = "custom";
@@ -1017,17 +1155,35 @@
     };
 
     const DEFAULT_GROUPS = [
-      { id: "grp_arbeit", name: "Arbeit", collapsed: false },
-      { id: DEFAULT_GROUP_ID, name: "Weitere Stationen", collapsed: true }
+      {
+        id: "grp_arbeit",
+        name: "Arbeit (Hinfahrt)",
+        mode: "chain",
+        collapsed: false,
+        chainOrder: ["conn_neumarkt", "conn_nied_bf", "conn_hbf", "conn_wbp"],
+        legMinutes: {
+          "conn_neumarkt": 5,
+          "conn_nied_bf": 12,
+          "conn_hbf": 4
+        }
+      },
+      {
+        id: DEFAULT_GROUP_ID,
+        name: "Weitere Stationen",
+        mode: "single",
+        collapsed: true,
+        chainOrder: [],
+        legMinutes: {}
+      }
     ];
 
     const DEFAULT_CONNECTIONS = [
       { uid: "conn_neumarkt", id: "3000137", title: "Frankfurt (Main) Neumarkt", subtitle: "59", groupIds: ["grp_arbeit"], maxJourneys: 3, lineFilter: "", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1055, lon: 8.5988 },
       { uid: "conn_nied_bf", id: "3000140", title: "Frankfurt (Main) Nied Bahnhof", subtitle: "S1, S2, S6", groupIds: ["grp_arbeit"], maxJourneys: 3, lineFilter: "S1, S2, S6", directionFilter: "", dirPresetA: "Dietzenbach, Rödermark", dirPresetB: "Wiesbaden", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1046, lon: 8.5957 },
-      { uid: "conn_hbf", id: "3000010", title: "Frankfurt Hbf", subtitle: "ICE, 1, 3, 40, 52, ECE", groupIds: [DEFAULT_GROUP_ID], maxJourneys: 3, lineFilter: "U4", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "b", activeTransportMode: "all", collapsed: true, lat: 50.1071, lon: 8.6638 },
-      { uid: "conn_wbp", id: "3000004", title: "F Willy-Brandt-Platz", subtitle: "U1, U2, U3, U4, U5, U8", groupIds: [DEFAULT_GROUP_ID], maxJourneys: 3, lineFilter: "U1, U2, U3, U4, U5, U8", directionFilter: "", dirPresetA: "Ginnheim, Eschbach, Oberursel, Riedberg", dirPresetB: "", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1128, lon: 8.6725 },
+      { uid: "conn_hbf", id: "3000010", title: "Frankfurt Hbf", subtitle: "ICE, 1, 3, 40, 52, ECE", groupIds: ["grp_arbeit", DEFAULT_GROUP_ID], maxJourneys: 3, lineFilter: "U4", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "b", activeTransportMode: "all", collapsed: true, lat: 50.1071, lon: 8.6638 },
+      { uid: "conn_wbp", id: "3000004", title: "F Willy-Brandt-Platz", subtitle: "U1, U2, U3, U4, U5, U8", groupIds: ["grp_arbeit", DEFAULT_GROUP_ID], maxJourneys: 3, lineFilter: "U1, U2, U3, U4, U5, U8", directionFilter: "", dirPresetA: "Ginnheim, Eschbach, Oberursel, Riedberg", dirPresetB: "", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1128, lon: 8.6725 },
       { uid: "conn_hauptwache", id: "3000001", title: "Hauptwache", subtitle: "", groupIds: [DEFAULT_GROUP_ID], maxJourneys: 3, lineFilter: "S1, S2", directionFilter: "", dirPresetA: "Wiesbaden, Niedernhausen", dirPresetB: "Rödermark, Dietzenbach", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1144, lon: 8.6783 },
-      { uid: "conn_nied_bus", id: "3001997", title: "F Nied Bf/Friedhof Bus", subtitle: "59", groupIds: ["grp_arbeit", DEFAULT_GROUP_ID], maxJourneys: 3, lineFilter: "59", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1036, lon: 8.5936 }
+      { uid: "conn_nied_bus", id: "3001997", title: "F Nied Bf/Friedhof Bus", subtitle: "59", groupIds: [DEFAULT_GROUP_ID], maxJourneys: 3, lineFilter: "59", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1036, lon: 8.5936 }
     ];
 
     const memoryStorage = new Map();
@@ -1052,6 +1208,12 @@
       const parsed = Number(val);
       if (!Number.isFinite(parsed)) return fallback;
       return Math.min(MAX_ALARM_LEAD_MINUTES, Math.max(MIN_ALARM_LEAD_MINUTES, Math.round(parsed)));
+    }
+
+    function clampLegMinutes(val, fallback = 5) {
+      const parsed = Number(val);
+      if (!Number.isFinite(parsed)) return fallback;
+      return Math.min(180, Math.max(0, Math.round(parsed)));
     }
 
     function getAlarmLeadMinutes() {
@@ -1084,10 +1246,22 @@
     function normalizeGroup(g, idx = 0) {
       const id = String(g?.id || `grp_${idx + 1}`).trim() || `grp_${idx + 1}`;
       const name = String(g?.name || `Gruppe ${idx + 1}`).trim() || `Gruppe ${idx + 1}`;
+      const legMinutes = {};
+      if (g?.legMinutes && typeof g.legMinutes === "object") {
+        for (const [k, v] of Object.entries(g.legMinutes)) {
+          legMinutes[String(k)] = clampLegMinutes(v, 5);
+        }
+      }
+      const chainOrder = Array.isArray(g?.chainOrder)
+        ? [...new Set(g.chainOrder.map(x => String(x || "").trim()).filter(Boolean))]
+        : [];
       return {
         id,
         name,
-        collapsed: typeof g?.collapsed === "boolean" ? g.collapsed : false
+        mode: g?.mode === "chain" ? "chain" : "single",
+        collapsed: typeof g?.collapsed === "boolean" ? g.collapsed : false,
+        chainOrder,
+        legMinutes
       };
     }
 
@@ -1164,10 +1338,22 @@
       const connections = (Array.isArray(connsRaw) && connsRaw.length ? connsRaw : DEFAULT_CONNECTIONS)
         .map((c, i) => normalizeConnection(c, validIds, i))
         .filter(c => c.id);
-      return {
-        groups: uniqueGroups,
-        connections: connections.length ? connections : DEFAULT_CONNECTIONS.map((c, i) => normalizeConnection(c, validIds, i))
-      };
+      const finalConns = connections.length ? connections : DEFAULT_CONNECTIONS.map((c, i) => normalizeConnection(c, validIds, i));
+
+      for (const grp of uniqueGroups) {
+        const memberUids = finalConns.filter(c => c.groupIds.includes(grp.id)).map(c => c.uid);
+        const memberSet = new Set(memberUids);
+        const ordered = (grp.chainOrder || []).filter(uid => memberSet.has(uid));
+        for (const uid of memberUids) {
+          if (!ordered.includes(uid)) ordered.push(uid);
+        }
+        grp.chainOrder = ordered;
+        for (const uid of ordered) {
+          if (grp.legMinutes[uid] === undefined) grp.legMinutes[uid] = 5;
+        }
+      }
+
+      return { groups: uniqueGroups, connections: finalConns };
     }
 
     function loadConfig() {
@@ -1183,8 +1369,17 @@
         connections: DEFAULT_CONNECTIONS.map((c, i) => normalizeConnection(c, null, i))
       };
       try {
-        const raw = safeStorage.get(STORAGE_KEY) || safeStorage.get(LEGACY_STORAGE_KEY);
-        if (!raw) return base;
+        let raw = safeStorage.get(STORAGE_KEY);
+        if (!raw) {
+          for (const legacyKey of LEGACY_STORAGE_KEYS) {
+            raw = safeStorage.get(legacyKey);
+            if (raw) break;
+          }
+        }
+        if (!raw) {
+          const initMigrated = ensureGroupsAndConnections(base.groups, base.connections);
+          return { ...base, groups: initMigrated.groups, connections: initMigrated.connections };
+        }
         const parsed = JSON.parse(raw);
         const migrated = ensureGroupsAndConnections(parsed.groups, parsed.connections);
         return {
@@ -1200,7 +1395,8 @@
           connections: migrated.connections
         };
       } catch (_) {
-        return base;
+        const initMigrated = ensureGroupsAndConnections(base.groups, base.connections);
+        return { ...base, groups: initMigrated.groups, connections: initMigrated.connections };
       }
     }
 
@@ -1211,7 +1407,21 @@
       config.alarmLeadMinutes = clampAlarmLead(config.alarmLeadMinutes, DEFAULT_ALARM_LEAD_MINUTES);
       config.proxyMode = FIXED_PROXY_MODE;
       config.customProxy = FIXED_WORKER_URL;
+      const synced = ensureGroupsAndConnections(config.groups, config.connections);
+      config.groups = synced.groups;
+      config.connections = synced.connections;
       safeStorage.set(STORAGE_KEY, JSON.stringify(config));
+    }
+
+    function getOrderedGroupConnections(grp) {
+      const members = config.connections.filter(c => c.groupIds.includes(grp.id));
+      if (!Array.isArray(grp.chainOrder) || !grp.chainOrder.length) return members;
+      const pos = new Map(grp.chainOrder.map((uid, i) => [uid, i]));
+      return [...members].sort((a, b) => {
+        const pa = pos.has(a.uid) ? pos.get(a.uid) : 9999;
+        const pb = pos.has(b.uid) ? pos.get(b.uid) : 9999;
+        return pa - pb;
+      });
     }
 
     function isCardCollapsedInGroup(conn, groupId) {
@@ -1342,7 +1552,7 @@
     function buildExportPayload() {
       return {
         app: "Frankfurt Abfahrten",
-        version: 2,
+        version: 3,
         exportedAt: new Date().toISOString(),
         title: config.title || "Frankfurt Abfahrten",
         groups: config.groups.map(normalizeGroup),
@@ -1634,7 +1844,9 @@
         { min: 0, sched: 0, line: "Tram 12", dir: "Schießhüttenstraße", track: "–", delay: 0, cancelled: false },
         { min: 3, sched: 3, line: "U4", dir: "Enkheim", track: "–", delay: 0, cancelled: false },
         { min: 4, sched: 3, line: "Tram 12", dir: "Rheinlandstraße", track: "–", delay: 1, cancelled: false },
-        { min: 23, sched: 23, line: "S1", dir: "Offenbach (Main) Ost", track: "4", delay: 0, cancelled: true }
+        { min: 15, sched: 15, line: "S1", dir: "Rödermark-Ober-Roden", track: "2", delay: 0, cancelled: false },
+        { min: 28, sched: 28, line: "U4", dir: "Bockenheimer Warte", track: "–", delay: 0, cancelled: false },
+        { min: 36, sched: 36, line: "U2", dir: "Nieder-Eschbach", track: "–", delay: 0, cancelled: false }
       ];
       return samples.map(s => {
         const rt = new Date(now + s.min * 60000).toTimeString().slice(0, 5);
@@ -1647,6 +1859,11 @@
       const parts = String(hhmm || "").split(":").map(Number);
       if (parts.length < 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) return null;
       return parts[0] * 60 + parts[1];
+    }
+
+    function formatClockFromOffset(offsetMin) {
+      const d = new Date(Date.now() + Math.max(0, Number(offsetMin) || 0) * 60000);
+      return d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
     }
 
     function cleanDirection(dir) {
@@ -1800,11 +2017,130 @@
       return `⏰ Wecker in ${next.min - leadMin} min (${leadLabel} vorher)${skipTag}`;
     }
 
-    function buildGroupPreview(groupConns, byUid, mode) {
+    function evaluateGroupChain(grp, groupConns, byUid) {
+      const stepsByUid = new Map();
+      let earliestArrivalMin = null;
+      let brokenChain = false;
+
+      groupConns.forEach((conn, idx) => {
+        const entry = byUid.get(conn.uid);
+        const legMinutes = clampLegMinutes(grp.legMinutes?.[conn.uid], 5);
+
+        if (!entry) {
+          stepsByUid.set(conn.uid, { status: "missing", arrivalMin: earliestArrivalMin, legMinutes });
+          brokenChain = true;
+          return;
+        }
+
+        const view = applyConnectionFilters(entry.rawRows, conn);
+        const validRows = (view.allActiveRows || []).filter(r => !r.cancelled && Number.isFinite(Number(r.min)));
+
+        if (idx === 0) {
+          const walk = walkInfoByStationId.get(conn.id);
+          const minStart = walk && !walk.error && !walk.loading && Number.isFinite(Number(walk.minutes))
+            ? Math.max(0, Math.round(Number(walk.minutes)))
+            : 0;
+          const chosen = validRows.find(r => Number(r.min) >= minStart) || validRows[0] || null;
+          if (!chosen) {
+            stepsByUid.set(conn.uid, { status: "no_dep", arrivalMin: null, legMinutes });
+            brokenChain = true;
+            return;
+          }
+          const bufferMin = minStart > 0 ? Number(chosen.min) - minStart : null;
+          stepsByUid.set(conn.uid, {
+            status: "start",
+            row: chosen,
+            arrivalMin: null,
+            bufferMin,
+            legMinutes
+          });
+          earliestArrivalMin = Number(chosen.min) + legMinutes;
+          return;
+        }
+
+        if (brokenChain || earliestArrivalMin === null) {
+          stepsByUid.set(conn.uid, { status: "unreached", arrivalMin: null, legMinutes });
+          return;
+        }
+
+        const arrivalMin = earliestArrivalMin;
+        const chosen = validRows.find(r => Number(r.min) >= arrivalMin) || null;
+        if (!chosen) {
+          stepsByUid.set(conn.uid, { status: "no_connection", arrivalMin, legMinutes });
+          brokenChain = true;
+          return;
+        }
+
+        const bufferMin = Number(chosen.min) - arrivalMin;
+        stepsByUid.set(conn.uid, {
+          status: bufferMin < TIGHT_BUFFER_MIN ? "tight" : "ok",
+          row: chosen,
+          arrivalMin,
+          bufferMin,
+          legMinutes
+        });
+        earliestArrivalMin = Number(chosen.min) + legMinutes;
+      });
+
+      return stepsByUid;
+    }
+
+    function buildGroupPreview(grp, groupConns, byUid, mode, chainSteps) {
       if (!groupConns.length) {
         return `<div class="group-preview-list"><div class="group-preview-row"><span class="group-preview-main" style="color:var(--muted);">Keine Abfahrten</span></div></div>`;
       }
       const tag = mode === "live" ? "Live" : "Demo";
+
+      if (grp.mode === "chain" && chainSteps) {
+        const rowsHtml = groupConns.map((conn, idx) => {
+          const station = escapeHtml(shortStationLabel(conn.title));
+          const step = chainSteps.get(conn.uid);
+          if (!step || step.status === "missing" || step.status === "unreached") {
+            return `
+              <div class="group-preview-row miss">
+                <span class="group-preview-station">${station}</span>
+                <span class="group-preview-main" style="color:var(--muted);">Wartet auf vorherigen Halt</span>
+                <span class="buffer-pill miss">Offen</span>
+              </div>`;
+          }
+          if (step.status === "no_dep" || step.status === "no_connection") {
+            const arrClock = Number.isFinite(step.arrivalMin) ? `ab ${formatClockFromOffset(step.arrivalMin)}` : "";
+            return `
+              <div class="group-preview-row miss">
+                <span class="group-preview-station">${station}</span>
+                <strong>Kein Anschluss</strong>
+                <span class="group-preview-main">${escapeHtml(arrClock)}</span>
+                <span class="buffer-pill miss">Verpasst</span>
+              </div>`;
+          }
+          const r = step.row;
+          const timeLabel = idx === 0
+            ? (r.min === 0 && !r.cancelled ? "Jetzt" : `${r.min} min`)
+            : `${r.time} (in ${r.min}m)`;
+          const main = `${r.line} → ${compactLabel(r.direction)}`;
+          let pillHtml = "";
+          let rowCls = "";
+          if (idx === 0) {
+            pillHtml = step.bufferMin !== null
+              ? `<span class="buffer-pill ${step.bufferMin < TIGHT_BUFFER_MIN ? "tight" : "ok"}">+${step.bufferMin}m Fußweg-Puffer</span>`
+              : `<span class="buffer-pill start">Start</span>`;
+          } else {
+            const isTight = step.bufferMin < TIGHT_BUFFER_MIN;
+            rowCls = isTight ? "warn" : "";
+            pillHtml = `<span class="buffer-pill ${isTight ? "tight" : "ok"}">+${step.bufferMin}m Puffer</span>`;
+          }
+          return `
+            <div class="group-preview-row ${rowCls}">
+              <span class="group-preview-station">${station}</span>
+              <strong>${escapeHtml(timeLabel)}</strong>
+              <span class="group-preview-main">${escapeHtml(main)}</span>
+              ${pillHtml}
+            </div>`;
+        }).join("");
+
+        return `<div class="group-preview-list">${rowsHtml}</div>`;
+      }
+
       const rowsHtml = groupConns.map(conn => {
         const entry = byUid.get(conn.uid);
         const station = escapeHtml(shortStationLabel(conn.title));
@@ -1829,19 +2165,34 @@
       return `<div class="group-preview-list">${rowsHtml}</div>`;
     }
 
+    function buildChainCardBanner(step, idx) {
+      if (!step || idx === 0) return "";
+      if (step.status === "no_connection" && Number.isFinite(step.arrivalMin)) {
+        return `<div class="chain-note miss">Ankunft ca. ${escapeHtml(formatClockFromOffset(step.arrivalMin))} (in ${step.arrivalMin} min) – kein passender Anschluss im Zeitfenster.</div>`;
+      }
+      if ((step.status === "ok" || step.status === "tight") && step.row) {
+        const arrClock = formatClockFromOffset(step.arrivalMin);
+        const cls = step.status === "tight" ? "tight" : "";
+        return `<div class="chain-note ${cls}">Ankunft ca. ${escapeHtml(arrClock)} · Anschluss: ${escapeHtml(step.row.line)} um ${escapeHtml(step.row.time)} (+${step.bufferMin} min Puffer)</div>`;
+      }
+      return "";
+    }
+
     function renderGroupedCards(byUid, mode) {
       lastLoadedState = { byUid, mode };
       const area = document.getElementById("cardsArea");
       const groups = config.groups.length ? config.groups : DEFAULT_GROUPS.map(normalizeGroup);
 
       area.innerHTML = groups.map(grp => {
-        const groupConns = config.connections.filter(c => c.groupIds.includes(grp.id));
+        const groupConns = getOrderedGroupConnections(grp);
         const isGroupCollapsed = grp.collapsed === true;
         const dupCount = groupConns.filter(c => c.groupIds.length > 1).length;
-        const subText = `${groupConns.length} ${groupConns.length === 1 ? "Karte" : "Karten"}${dupCount > 0 ? ` · ${dupCount} auch in anderen Gruppen` : ""}`;
+        const chainSteps = grp.mode === "chain" ? evaluateGroupChain(grp, groupConns, byUid) : null;
+        const modeTag = grp.mode === "chain" ? `<span class="group-mode-tag">Reisekette</span>` : "";
+        const subText = `${groupConns.length} ${groupConns.length === 1 ? "Karte" : "Karten"}${grp.mode === "chain" ? " · aufeinanderfolgende Umstiege" : ""}${dupCount > 0 ? ` · ${dupCount} mehrfach genutzt` : ""}`;
 
         const cardsHtml = groupConns.length
-          ? groupConns.map(conn => {
+          ? groupConns.map((conn, idx) => {
               const entry = byUid.get(conn.uid) || { conn, rawRows: getDemoRows(), error: "" };
               const view = applyConnectionFilters(entry.rawRows, conn);
               const rows = view.rows;
@@ -1859,6 +2210,7 @@
                 filterInfo ? `Filter: ${filterInfo}` : ""
               ].filter(Boolean).join(" · ");
 
+              const chainBannerHtml = chainSteps ? buildChainCardBanner(chainSteps.get(conn.uid), idx) : "";
               const walk = walkInfoByStationId.get(conn.id);
               const walkHtml = walk ? `<div class="walk-box ${walk.error ? "err" : ""}"><span>${escapeHtml(walk.text)}</span>${walk.mapsUrl ? `<a href="${escapeHtml(walk.mapsUrl)}" target="_blank" rel="noopener">Route öffnen →</a>` : ""}</div>` : "";
               const alarm = alarmInfoByStationId.get(conn.id);
@@ -1894,6 +2246,7 @@
                         <h2>${escapeHtml(conn.title)}</h2>
                         <div class="card-sub">${escapeHtml(summary)}</div>
                         ${buildCardPreview(rows, entry.error, mode)}
+                        ${chainBannerHtml}
                         ${alarmHtml}
                         ${walkHtml}
                       </div>
@@ -1917,9 +2270,12 @@
           <section class="group-section ${isGroupCollapsed ? "collapsed" : "open"}" data-group-section="${escapeHtml(grp.id)}">
             <button type="button" class="group-toggle" data-toggle-group="${escapeHtml(grp.id)}" aria-expanded="${!isGroupCollapsed}">
               <div class="card-toggle-main">
-                <h2 class="group-title">${escapeHtml(grp.name)}</h2>
+                <div class="group-title-row">
+                  <h2 class="group-title">${escapeHtml(grp.name)}</h2>
+                  ${modeTag}
+                </div>
                 <div class="group-sub">${escapeHtml(subText)}</div>
-                ${buildGroupPreview(groupConns, byUid, mode)}
+                ${buildGroupPreview(grp, groupConns, byUid, mode, chainSteps)}
               </div>
               <span class="chevron" aria-hidden="true">▾</span>
             </button>
@@ -2045,9 +2401,10 @@
     }
 
     function getFetchSpec(conn) {
+      const isInChainGroup = config.groups.some(g => g.mode === "chain" && conn.groupIds.includes(g.id));
       const hasFilters = Boolean(conn.lineFilter || conn.directionFilter);
-      const requestedLimit = hasFilters ? 60 : Math.max(30, clampJourneys(conn.maxJourneys, 6));
-      const durationMinutes = hasFilters ? 120 : 60;
+      const requestedLimit = (hasFilters || isInChainGroup) ? 60 : Math.max(30, clampJourneys(conn.maxJourneys, 6));
+      const durationMinutes = (hasFilters || isInChainGroup) ? 120 : 60;
       const key = `${normalizeExtId(conn.id)}|${requestedLimit}|${durationMinutes}`;
       return { key, requestedLimit, durationMinutes };
     }
@@ -2148,18 +2505,88 @@
 
     function renderGroupsList() {
       const list = document.getElementById("groupsList");
-      list.innerHTML = config.groups.map((g, idx) => `
-        <div class="row" style="margin-bottom:8px;">
-          <input type="text" value="${escapeHtml(g.name)}" data-group-rename="${idx}" style="flex:1;" />
-          <button class="btn sm danger" type="button" data-group-del="${idx}" ${config.groups.length <= 1 ? "disabled" : ""}>Löschen</button>
-        </div>
-      `).join("");
+      list.innerHTML = config.groups.map((g, idx) => {
+        const orderedConns = getOrderedGroupConnections(g);
+        const chainHtml = g.mode === "chain"
+          ? `<div class="chain-step-list">
+              <div class="field-hint" style="margin-top:0;">Reihenfolge &amp; Fahrzeit zum jeweils nächsten Halt (in Min.):</div>
+              ${orderedConns.map((c, stepIdx) => {
+                const isLast = stepIdx === orderedConns.length - 1;
+                const legVal = clampLegMinutes(g.legMinutes?.[c.uid], 5);
+                return `
+                  <div class="chain-step-row">
+                    <span class="chain-step-name">${stepIdx + 1}. ${escapeHtml(shortStationLabel(c.title))}</span>
+                    ${!isLast ? `<span style="font-size:11px;color:var(--muted);">→</span><input type="number" min="0" max="180" class="chain-leg-input" data-chain-leg="${idx}" data-leg-uid="${escapeHtml(c.uid)}" value="${legVal}" title="Fahrzeit zum nächsten Halt in Minuten" /><span style="font-size:11px;color:var(--muted);">min</span>` : `<span style="font-size:11px;color:var(--muted);">Ziel</span>`}
+                    <button class="btn sm" type="button" data-chain-up="${idx}" data-step-idx="${stepIdx}" ${stepIdx === 0 ? "disabled" : ""}>↑</button>
+                    <button class="btn sm" type="button" data-chain-down="${idx}" data-step-idx="${stepIdx}" ${isLast ? "disabled" : ""}>↓</button>
+                  </div>`;
+              }).join("")}
+            </div>`
+          : "";
+
+        return `
+          <div class="group-cfg-box">
+            <div class="row">
+              <input type="text" value="${escapeHtml(g.name)}" data-group-rename="${idx}" style="flex:1;min-width:140px;" />
+              <select data-group-mode="${idx}" style="width:auto;min-width:138px;">
+                <option value="single" ${g.mode !== "chain" ? "selected" : ""}>Einzelstationen</option>
+                <option value="chain" ${g.mode === "chain" ? "selected" : ""}>Reisekette</option>
+              </select>
+              <button class="btn sm danger" type="button" data-group-del="${idx}" ${config.groups.length <= 1 ? "disabled" : ""}>Löschen</button>
+            </div>
+            ${chainHtml}
+          </div>`;
+      }).join("");
 
       list.querySelectorAll("[data-group-rename]").forEach(inp => {
         inp.addEventListener("change", () => {
           const i = Number(inp.getAttribute("data-group-rename"));
           const val = inp.value.trim();
           if (val) { config.groups[i].name = val; saveConfig(); renderConnectionsList(); renderNewConnGroupsBox(); }
+        });
+      });
+
+      list.querySelectorAll("[data-group-mode]").forEach(sel => {
+        sel.addEventListener("change", () => {
+          const i = Number(sel.getAttribute("data-group-mode"));
+          config.groups[i].mode = sel.value === "chain" ? "chain" : "single";
+          saveConfig(); renderGroupsList();
+        });
+      });
+
+      list.querySelectorAll("[data-chain-leg]").forEach(inp => {
+        inp.addEventListener("change", () => {
+          const gIdx = Number(inp.getAttribute("data-chain-leg"));
+          const uid = inp.getAttribute("data-leg-uid");
+          const val = clampLegMinutes(inp.value, 5);
+          inp.value = String(val);
+          if (!config.groups[gIdx].legMinutes) config.groups[gIdx].legMinutes = {};
+          config.groups[gIdx].legMinutes[uid] = val;
+          saveConfig();
+        });
+      });
+
+      list.querySelectorAll("[data-chain-up]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const gIdx = Number(btn.getAttribute("data-chain-up"));
+          const sIdx = Number(btn.getAttribute("data-step-idx"));
+          if (sIdx <= 0) return;
+          const order = getOrderedGroupConnections(config.groups[gIdx]).map(c => c.uid);
+          [order[sIdx - 1], order[sIdx]] = [order[sIdx], order[sIdx - 1]];
+          config.groups[gIdx].chainOrder = order;
+          saveConfig(); renderGroupsList();
+        });
+      });
+
+      list.querySelectorAll("[data-chain-down]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const gIdx = Number(btn.getAttribute("data-chain-down"));
+          const sIdx = Number(btn.getAttribute("data-step-idx"));
+          const order = getOrderedGroupConnections(config.groups[gIdx]).map(c => c.uid);
+          if (sIdx >= order.length - 1) return;
+          [order[sIdx], order[sIdx + 1]] = [order[sIdx + 1], order[sIdx]];
+          config.groups[gIdx].chainOrder = order;
+          saveConfig(); renderGroupsList();
         });
       });
 
@@ -2234,7 +2661,7 @@
           if (chk.checked) set.add(gid); else set.delete(gid);
           if (!set.size) { set.add(config.groups[0].id); chk.checked = true; }
           conn.groupIds = [...set];
-          saveConfig();
+          saveConfig(); renderGroupsList();
         });
       });
 
@@ -2250,7 +2677,7 @@
       }));
       list.querySelectorAll("[data-del]").forEach(btn => btn.addEventListener("click", () => {
         const i = Number(btn.getAttribute("data-del")); if (config.connections.length <= 1) return;
-        config.connections.splice(i, 1); saveConfig(); renderConnectionsList();
+        config.connections.splice(i, 1); saveConfig(); renderGroupsList(); renderConnectionsList();
       }));
       list.querySelectorAll("[data-max]").forEach(inp => inp.addEventListener("change", () => {
         const i = Number(inp.getAttribute("data-max")); const val = clampJourneys(inp.value, 6);
@@ -2287,7 +2714,7 @@
       const name = inp.value.trim();
       if (!name) return;
       const id = `grp_${Date.now().toString(36)}`;
-      config.groups.push({ id, name, collapsed: false });
+      config.groups.push({ id, name, mode: "single", collapsed: false, chainOrder: [], legMinutes: {} });
       inp.value = "";
       saveConfig(); renderGroupsList(); renderNewConnGroupsBox(); renderConnectionsList();
     });
@@ -2401,7 +2828,7 @@
       saveConfig();
       titleEl.value = ""; titleEl.dataset.lat = ""; titleEl.dataset.lon = "";
       document.getElementById("connSubtitle").value = ""; document.getElementById("connId").value = "";
-      renderConnectionsList();
+      renderGroupsList(); renderConnectionsList();
     });
 
     function persistApiTabSettings() {
