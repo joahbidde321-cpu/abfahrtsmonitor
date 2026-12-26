@@ -164,7 +164,7 @@
       width: 100%;
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       gap: 12px;
       background: transparent;
       border: none;
@@ -187,6 +187,48 @@
       color: var(--muted);
       font-size: 12px;
       margin-top: 2px;
+    }
+
+    .group-preview-list {
+      margin-top: 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .group-preview-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #cbd5e1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px 9px;
+      line-height: 1.25;
+      max-width: 100%;
+    }
+
+    .group-preview-station {
+      color: var(--muted);
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .group-preview-row strong {
+      color: #4ade80;
+      font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .group-preview-main {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .group-body {
@@ -1004,7 +1046,7 @@
     const lastGoodFetchByKey = new Map();
     const inFlightFetches = new Map();
 
-    let lastLoadedState = { byUid: new Map(), mode: "demo", renderList: [] };
+    let lastLoadedState = { byUid: new Map(), mode: "demo" };
 
     function clampAlarmLead(val, fallback = DEFAULT_ALARM_LEAD_MINUTES) {
       const parsed = Number(val);
@@ -1122,7 +1164,10 @@
       const connections = (Array.isArray(connsRaw) && connsRaw.length ? connsRaw : DEFAULT_CONNECTIONS)
         .map((c, i) => normalizeConnection(c, validIds, i))
         .filter(c => c.id);
-      return { groups: uniqueGroups, connections: connections.length ? connections : DEFAULT_CONNECTIONS.map((c, i) => normalizeConnection(c, validIds, i)) };
+      return {
+        groups: uniqueGroups,
+        connections: connections.length ? connections : DEFAULT_CONNECTIONS.map((c, i) => normalizeConnection(c, validIds, i))
+      };
     }
 
     function loadConfig() {
@@ -1612,6 +1657,14 @@
     }
 
     function compactLabel(dir) { return String(dir || "").replace(/^Frankfurt\s*\(Main\)\s*/i, "").trim(); }
+
+    function shortStationLabel(title) {
+      return String(title || "")
+        .replace(/^Frankfurt\s*\(Main\)\s*/i, "")
+        .replace(/^F\s+/, "")
+        .trim();
+    }
+
     function parseFilterList(text) { return String(text || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean); }
     function normalizeLineToken(value) { return String(value || "").toLowerCase().replace(/^(tram|str|bus)\s+/i, "").replace(/\s+/g, ""); }
 
@@ -1748,19 +1801,32 @@
     }
 
     function buildGroupPreview(groupConns, byUid, mode) {
-      let best = null;
-      for (const conn of groupConns) {
+      if (!groupConns.length) {
+        return `<div class="group-preview-list"><div class="group-preview-row"><span class="group-preview-main" style="color:var(--muted);">Keine Abfahrten</span></div></div>`;
+      }
+      const tag = mode === "live" ? "Live" : "Demo";
+      const rowsHtml = groupConns.map(conn => {
         const entry = byUid.get(conn.uid);
-        if (!entry) continue;
+        const station = escapeHtml(shortStationLabel(conn.title));
+        if (!entry) {
+          return `<div class="group-preview-row"><span class="group-preview-station">${station}</span><span class="group-preview-main" style="color:var(--muted);">–</span></div>`;
+        }
         const view = applyConnectionFilters(entry.rawRows, conn);
         const next = view.rows.find(r => !r.cancelled) || view.rows[0];
-        if (next && (!best || next.min < best.min)) {
-          best = { min: next.min, line: next.line, dir: next.direction, cancelled: next.cancelled };
+        if (!next) {
+          return `<div class="group-preview-row"><span class="group-preview-station">${station}</span><span class="group-preview-main" style="color:var(--muted);">Keine passenden Abfahrten</span></div>`;
         }
-      }
-      if (!best) return `<span class="card-preview">Keine Abfahrten</span>`;
-      const dep = best.min === 0 && !best.cancelled ? "Jetzt" : `${best.min} min`;
-      return `<span class="card-preview"><strong>${escapeHtml(dep)}</strong> · ${escapeHtml(best.line)} → ${escapeHtml(compactLabel(best.dir))} (${mode === "live" ? "Live" : "Demo"})</span>`;
+        const dep = next.min === 0 && !next.cancelled ? "Jetzt" : `${next.min} min`;
+        const main = `${next.line} → ${compactLabel(next.direction)} (${tag})`;
+        return `
+          <div class="group-preview-row">
+            <span class="group-preview-station">${station}</span>
+            <strong>${escapeHtml(dep)}</strong>
+            <span class="group-preview-main">${escapeHtml(main)}</span>
+          </div>`;
+      }).join("");
+
+      return `<div class="group-preview-list">${rowsHtml}</div>`;
     }
 
     function renderGroupedCards(byUid, mode) {
