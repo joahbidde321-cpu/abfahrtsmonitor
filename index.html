@@ -264,41 +264,28 @@
       white-space: nowrap;
     }
 
-    .lock-step-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 24px;
-      height: 24px;
-      border-radius: 7px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 1;
-      cursor: pointer;
-      flex-shrink: 0;
-      padding: 0;
-    }
-
-    .lock-step-btn:hover {
-      border-color: var(--accent);
-      color: var(--text);
-    }
-
-    .lock-step-btn.active {
-      background: rgba(148, 163, 184, 0.22);
-      border-color: rgba(203, 213, 225, 0.5);
-      color: #f8fafc;
-    }
-
     .buffer-pill {
+      font-family: inherit;
       font-size: 11px;
       font-weight: 800;
-      padding: 2px 7px;
+      padding: 2px 8px;
       border-radius: 999px;
       white-space: nowrap;
       flex-shrink: 0;
+      line-height: 1.3;
+    }
+
+    button.buffer-pill {
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.12s ease, border-color 0.12s ease;
+    }
+
+    button.buffer-pill:hover {
+      filter: brightness(1.14);
+    }
+
+    button.buffer-pill:active {
+      transform: scale(0.96);
     }
 
     .buffer-pill.ok {
@@ -320,9 +307,9 @@
     }
 
     .buffer-pill.lock {
-      background: rgba(148, 163, 184, 0.2);
-      color: #e2e8f0;
-      border: 1px solid rgba(148, 163, 184, 0.45);
+      background: rgba(148, 163, 184, 0.22);
+      color: #f1f5f9;
+      border: 1px solid rgba(203, 213, 225, 0.55);
     }
 
     .buffer-pill.miss {
@@ -1600,7 +1587,9 @@
     }
 
     function saveLegCache(cacheObj) {
-      safeStorage.set(LEG_CACHE_KEY, JSON.stringify(cacheObj));
+      try {
+        safeStorage.set(LEG_CACHE_KEY, JSON.stringify(cacheObj));
+      } catch (_) {}
     }
 
     function buildLegCacheKey(fromConn, toConn) {
@@ -2553,10 +2542,11 @@
       };
     }
 
-    function buildLockButtonHtml(groupId, connUid, isLocked, disabled = false) {
-      if (disabled) return "";
-      const title = isLocked ? "Sperre aufheben" : "Diese Abfahrt sperren";
-      return `<button type="button" class="lock-step-btn ${isLocked ? "active" : ""}" data-lock-group="${escapeHtml(groupId)}" data-lock-uid="${escapeHtml(connUid)}" title="${title}" aria-label="${title}">${isLocked ? "🔒" : "🔓"}</button>`;
+    function buildLockablePillHtml(groupId, connUid, cls, label, isLocked) {
+      const title = isLocked
+        ? "Fixierung lösen (klicken)"
+        : "Diese Abfahrt für die Kette fixieren (klicken)";
+      return `<button type="button" class="buffer-pill ${cls}" data-lock-group="${escapeHtml(groupId)}" data-lock-uid="${escapeHtml(connUid)}" title="${title}" aria-pressed="${isLocked ? "true" : "false"}">${escapeHtml(label)}</button>`;
     }
 
     function buildGroupPreview(grp, groupConns, byUid, mode, chainSteps) {
@@ -2576,8 +2566,8 @@
           }
 
           if (step?.status === "locked_expired") {
-            const lockBtn = buildLockButtonHtml(grp.id, conn.uid, true, false);
-            return `<div class="group-preview-row locked miss"><span class="group-preview-station">${station}</span><strong>${escapeHtml(step.row.time)}</strong><span class="group-preview-main">${escapeHtml(step.row.line)} · Zeit vorbei</span><span class="buffer-pill miss">Abgelaufen</span>${lockBtn}</div>`;
+            const pillHtml = buildLockablePillHtml(grp.id, conn.uid, "miss", "Abgelaufen · Lösen", true);
+            return `<div class="group-preview-row locked miss"><span class="group-preview-station">${station}</span><strong>${escapeHtml(step.row.time)}</strong><span class="group-preview-main">${escapeHtml(step.row.line)} · Zeit vorbei</span>${pillHtml}</div>`;
           }
 
           if (!step || step.status === "missing" || step.status === "unreached") {
@@ -2599,19 +2589,18 @@
           let pillHtml = "", rowCls = isLocked ? "locked" : "";
 
           if (isLocked) {
-            pillHtml = `<span class="buffer-pill lock">Fix</span>`;
+            pillHtml = buildLockablePillHtml(grp.id, conn.uid, "lock", "Fix", true);
           } else if (idx === 0) {
-            pillHtml = step.bufferMin !== null
-              ? `<span class="buffer-pill ${step.bufferMin < TIGHT_BUFFER_MIN ? "tight" : "ok"}">+${step.bufferMin}m Fußweg-Puffer</span>`
-              : `<span class="buffer-pill start">Start</span>`;
+            const label = step.bufferMin !== null ? `+${step.bufferMin}m Fußweg-Puffer` : "Start";
+            const cls = step.bufferMin !== null ? (step.bufferMin < TIGHT_BUFFER_MIN ? "tight" : "ok") : "start";
+            pillHtml = buildLockablePillHtml(grp.id, conn.uid, cls, label, false);
           } else {
             const isTight = step.bufferMin < TIGHT_BUFFER_MIN;
             rowCls = isTight ? "warn" : "";
-            pillHtml = `<span class="buffer-pill ${isTight ? "tight" : "ok"}">+${step.bufferMin}m Puffer</span>`;
+            pillHtml = buildLockablePillHtml(grp.id, conn.uid, isTight ? "tight" : "ok", `+${step.bufferMin}m Puffer`, false);
           }
 
-          const lockBtn = buildLockButtonHtml(grp.id, conn.uid, isLocked, false);
-          return `<div class="group-preview-row ${rowCls}"><span class="group-preview-station">${station}</span><strong>${escapeHtml(timeLabel)}</strong><span class="group-preview-main">${escapeHtml(main)}</span>${pillHtml}${lockBtn}</div>`;
+          return `<div class="group-preview-row ${rowCls}"><span class="group-preview-station">${station}</span><strong>${escapeHtml(timeLabel)}</strong><span class="group-preview-main">${escapeHtml(main)}</span>${pillHtml}</div>`;
         }).join("");
 
         const alt = evaluateFasterWalkAlternative(grp, groupConns, byUid, chainSteps);
@@ -2639,10 +2628,10 @@
     function buildChainCardBanner(step, idx) {
       if (!step) return "";
       if (step.status === "locked") {
-        return `<div class="chain-note">🔒 Fixiert auf ${escapeHtml(step.row.line)} um ${escapeHtml(step.row.time)} – nachfolgende Anschlüsse richten sich danach.</div>`;
+        return `<div class="chain-note">Fixiert auf ${escapeHtml(step.row.line)} um ${escapeHtml(step.row.time)} – nachfolgende Anschlüsse richten sich danach.</div>`;
       }
       if (step.status === "locked_expired") {
-        return `<div class="chain-note miss">🔒 Fixierte Abfahrt (${escapeHtml(step.row.line)} ${escapeHtml(step.row.time)}) ist vorbei – Schloss antippen zum Lösen.</div>`;
+        return `<div class="chain-note miss">Fixierte Abfahrt (${escapeHtml(step.row.line)} ${escapeHtml(step.row.time)}) ist vorbei – „Abgelaufen · Lösen“ antippen.</div>`;
       }
       if (idx === 0) return "";
       if (step.status === "no_connection" && Number.isFinite(step.arrivalMin)) {
