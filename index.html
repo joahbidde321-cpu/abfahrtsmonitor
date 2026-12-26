@@ -24,7 +24,11 @@
 
     body {
       margin: 0;
-      padding: 18px 12px 54px;
+      padding:
+        calc(18px + env(safe-area-inset-top, 0px))
+        calc(12px + env(safe-area-inset-right, 0px))
+        calc(54px + env(safe-area-inset-bottom, 0px))
+        calc(12px + env(safe-area-inset-left, 0px));
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -218,15 +222,17 @@
     .group-preview-row {
       display: flex;
       align-items: center;
-      gap: 6px;
-      font-size: 12px;
+      flex-wrap: nowrap;
+      gap: 5px;
+      font-size: 11.5px;
       color: #cbd5e1;
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 5px 9px;
+      padding: 5px 8px;
       line-height: 1.25;
       max-width: 100%;
+      overflow: hidden;
     }
 
     .group-preview-row.warn { border-color: rgba(245, 158, 11, 0.45); }
@@ -243,7 +249,10 @@
       color: var(--muted);
       font-weight: 700;
       white-space: nowrap;
-      flex-shrink: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 30%;
+      flex: 0 1 auto;
     }
 
     .group-preview-row strong {
@@ -258,21 +267,28 @@
 
     .group-preview-main {
       min-width: 0;
-      flex: 1;
+      flex: 1 1 auto;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
     .buffer-pill {
+      appearance: none;
+      -webkit-appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      align-self: center;
+      margin: 0;
       font-family: inherit;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 800;
-      padding: 2px 8px;
+      padding: 2px 7px;
       border-radius: 999px;
       white-space: nowrap;
       flex-shrink: 0;
-      line-height: 1.3;
+      line-height: 1.25;
     }
 
     button.buffer-pill {
@@ -280,13 +296,8 @@
       transition: transform 0.1s ease, filter 0.12s ease, border-color 0.12s ease;
     }
 
-    button.buffer-pill:hover {
-      filter: brightness(1.14);
-    }
-
-    button.buffer-pill:active {
-      transform: scale(0.96);
-    }
+    button.buffer-pill:hover { filter: brightness(1.14); }
+    button.buffer-pill:active { transform: scale(0.96); }
 
     .buffer-pill.ok {
       background: rgba(22, 163, 74, 0.18);
@@ -714,7 +725,7 @@
       display: none;
       justify-content: center;
       align-items: flex-start;
-      padding: 20px 14px 40px;
+      padding: calc(20px + env(safe-area-inset-top, 0px)) 14px 40px;
       overflow-y: auto;
       z-index: 50;
     }
@@ -2224,6 +2235,8 @@
       return String(title || "")
         .replace(/^Frankfurt\s*\(Main\)\s*/i, "")
         .replace(/^F\s+/, "")
+        .replace(/\s+Bahnhof$/i, "")
+        .replace(/\s*Bf\/Friedhof Bus$/i, " Bf")
         .trim();
     }
 
@@ -2566,8 +2579,8 @@
           }
 
           if (step?.status === "locked_expired") {
-            const pillHtml = buildLockablePillHtml(grp.id, conn.uid, "miss", "Abgelaufen · Lösen", true);
-            return `<div class="group-preview-row locked miss"><span class="group-preview-station">${station}</span><strong>${escapeHtml(step.row.time)}</strong><span class="group-preview-main">${escapeHtml(step.row.line)} · Zeit vorbei</span>${pillHtml}</div>`;
+            const pillHtml = buildLockablePillHtml(grp.id, conn.uid, "miss", "Lösen", true);
+            return `<div class="group-preview-row locked miss"><span class="group-preview-station">${station}</span><strong>${escapeHtml(step.row.time)}</strong><span class="group-preview-main">${escapeHtml(step.row.line)} · vorbei</span>${pillHtml}</div>`;
           }
 
           if (!step || step.status === "missing" || step.status === "unreached") {
@@ -2581,17 +2594,17 @@
 
           const r = step.row;
           const timeLabel = isLocked
-            ? `${r.time} (in ${r.min}m)`
+            ? `${r.time} (${r.min}m)`
             : idx === 0
-              ? (r.min === 0 && !r.cancelled ? "Jetzt" : `${r.min} min`)
-              : `${r.time} (in ${r.min}m)`;
+              ? (r.min === 0 && !r.cancelled ? "Jetzt" : `${r.min}m`)
+              : `${r.time} (${r.min}m)`;
           const main = `${r.line} → ${compactLabel(r.direction)}`;
           let pillHtml = "", rowCls = isLocked ? "locked" : "";
 
           if (isLocked) {
             pillHtml = buildLockablePillHtml(grp.id, conn.uid, "lock", "Fix", true);
           } else if (idx === 0) {
-            const label = step.bufferMin !== null ? `+${step.bufferMin}m Fußweg-Puffer` : "Start";
+            const label = step.bufferMin !== null ? `+${step.bufferMin}m` : "Start";
             const cls = step.bufferMin !== null ? (step.bufferMin < TIGHT_BUFFER_MIN ? "tight" : "ok") : "start";
             pillHtml = buildLockablePillHtml(grp.id, conn.uid, cls, label, false);
           } else {
@@ -2631,7 +2644,7 @@
         return `<div class="chain-note">Fixiert auf ${escapeHtml(step.row.line)} um ${escapeHtml(step.row.time)} – nachfolgende Anschlüsse richten sich danach.</div>`;
       }
       if (step.status === "locked_expired") {
-        return `<div class="chain-note miss">Fixierte Abfahrt (${escapeHtml(step.row.line)} ${escapeHtml(step.row.time)}) ist vorbei – „Abgelaufen · Lösen“ antippen.</div>`;
+        return `<div class="chain-note miss">Fixierte Abfahrt (${escapeHtml(step.row.line)} ${escapeHtml(step.row.time)}) ist vorbei – „Lösen“ antippen.</div>`;
       }
       if (idx === 0) return "";
       if (step.status === "no_connection" && Number.isFinite(step.arrivalMin)) {
