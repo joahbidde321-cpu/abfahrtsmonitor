@@ -1788,7 +1788,22 @@
       }[m]));
     }
 
-    function buildTargetUrl(extId, maxJourneys = 6, durationMinutes = 0) {
+    function deriveRmvProductBitmask(lineFilter) {
+      const tokens = parseFilterList(lineFilter);
+      if (!tokens.length) return 0;
+      let mask = 0;
+      for (const t of tokens) {
+        const cat = detectTransportCategory(t);
+        if (cat === "s") mask |= 8;
+        else if (cat === "u") mask |= 16;
+        else if (cat === "tram") mask |= 32;
+        else if (cat === "bus") mask |= 64;
+        else if (cat === "rail") mask |= 7;
+      }
+      return mask;
+    }
+
+    function buildTargetUrl(extId, maxJourneys = 6, durationMinutes = 0, productMask = 0) {
       const limit = Math.min(100, Math.max(1, Number(maxJourneys) || 6));
       const params = new URLSearchParams({
         accessId: config.apiKey.trim(),
@@ -1797,6 +1812,7 @@
         format: "json"
       });
       if (durationMinutes > 0) params.set("duration", String(durationMinutes));
+      if (productMask > 0) params.set("products", String(productMask));
       return `https://www.rmv.de/hapi/departureBoard?${params.toString()}`;
     }
 
@@ -2610,10 +2626,11 @@
     function getFetchSpec(conn) {
       const isInChainGroup = config.groups.some(g => g.mode === "chain" && conn.groupIds.includes(g.id));
       const hasFilters = Boolean(conn.lineFilter || conn.directionFilter);
-      const requestedLimit = (hasFilters || isInChainGroup) ? 60 : Math.max(30, clampJourneys(conn.maxJourneys, 6));
-      const durationMinutes = (hasFilters || isInChainGroup) ? 120 : 60;
-      const key = `${normalizeExtId(conn.id)}|${requestedLimit}|${durationMinutes}`;
-      return { key, requestedLimit, durationMinutes };
+      const productMask = deriveRmvProductBitmask(conn.lineFilter);
+      const requestedLimit = isInChainGroup ? 100 : (hasFilters ? 60 : Math.max(30, clampJourneys(conn.maxJourneys, 6)));
+      const durationMinutes = isInChainGroup ? 180 : (hasFilters ? 120 : 60);
+      const key = `${normalizeExtId(conn.id)}|${requestedLimit}|${durationMinutes}|${productMask}`;
+      return { key, requestedLimit, durationMinutes, productMask };
     }
 
     async function fetchDepartureBoardDeduped(conn, spec) {
@@ -2621,7 +2638,7 @@
         return inFlightFetches.get(spec.key);
       }
       const promise = (async () => {
-        const resp = await fetchWithTimeout(buildRequestUrl(buildTargetUrl(conn.id, spec.requestedLimit, spec.durationMinutes)), FETCH_TIMEOUT_MS);
+        const resp = await fetchWithTimeout(buildRequestUrl(buildTargetUrl(conn.id, spec.requestedLimit, spec.durationMinutes, spec.productMask)), FETCH_TIMEOUT_MS);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const data = await resp.json();
         if (data?.errorCode) throw new Error(`${data.errorText || "API Fehler"} (${data.errorCode})`);
