@@ -231,6 +231,13 @@
 
     .group-preview-row.warn { border-color: rgba(245, 158, 11, 0.45); }
     .group-preview-row.miss { border-color: rgba(239, 68, 68, 0.42); }
+    .group-preview-row.locked {
+      background: rgba(100, 116, 139, 0.16);
+      border-color: rgba(148, 163, 184, 0.42);
+      color: #94a3b8;
+    }
+    .group-preview-row.locked strong { color: #cbd5e1; }
+    .group-preview-row.pre-lock { opacity: 0.65; }
 
     .group-preview-station {
       color: var(--muted);
@@ -255,6 +262,34 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .lock-step-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+    }
+
+    .lock-step-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .lock-step-btn.active {
+      background: rgba(148, 163, 184, 0.22);
+      border-color: rgba(203, 213, 225, 0.5);
+      color: #f8fafc;
     }
 
     .buffer-pill {
@@ -282,6 +317,12 @@
       background: rgba(59, 130, 246, 0.16);
       color: #93c5fd;
       border: 1px solid rgba(59, 130, 246, 0.35);
+    }
+
+    .buffer-pill.lock {
+      background: rgba(148, 163, 184, 0.2);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.45);
     }
 
     .buffer-pill.miss {
@@ -1117,10 +1158,12 @@
     const LEG_CACHE_KEY = "rmv_chain_leg_cache_v1";
     const BOARD_CACHE_KEY = "rmv_board_cache_v1";
     const QUOTA_STOP_KEY = "rmv_quota_blocked_until_v1";
+    const CHAIN_LOCKS_KEY = "rmv_chain_locks_v1";
     const BOARD_CACHE_TTL_MS = 90 * 1000;
     const QUOTA_STOP_DURATION_MS = 30 * 60 * 1000;
     const POLL_INTERVAL_MS = 3 * 60 * 1000;
     const CHAIN_SKIP_FIRST_WALK_MIN = 15;
+    const LOCK_EXPIRE_GRACE_MS = 2 * 60 * 1000;
 
     const WEATHER_CACHE_KEY = "ffm_weather_cache_v1";
     const WEATHER_TTL_MS = 15 * 60 * 1000;
@@ -1211,6 +1254,75 @@
     const suggestStatusByGroupId = new Map();
 
     let lastLoadedState = { byUid: new Map(), mode: "demo" };
+
+    function loadChainLocks() {
+      try {
+        const raw = safeStorage.get(CHAIN_LOCKS_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    let chainLocks = loadChainLocks();
+
+    function saveChainLocks() {
+      try {
+        safeStorage.set(CHAIN_LOCKS_KEY, JSON.stringify(chainLocks));
+      } catch (_) {}
+    }
+
+    function getChainLockKey(groupId, connUid) {
+      return `${groupId}::${connUid}`;
+    }
+
+    function getGroupChainLock(groupId) {
+      const prefix = `${groupId}::`;
+      for (const [k, v] of Object.entries(chainLocks)) {
+        if (k.startsWith(prefix) && v && typeof v === "object") {
+          return { key: k, connUid: k.slice(prefix.length), lock: v };
+        }
+      }
+      return null;
+    }
+
+    function setGroupChainLock(groupId, connUid, lockData) {
+      const prefix = `${groupId}::`;
+      for (const k of Object.keys(chainLocks)) {
+        if (k.startsWith(prefix)) delete chainLocks[k];
+      }
+      if (lockData) {
+        chainLocks[getChainLockKey(groupId, connUid)] = lockData;
+      }
+      saveChainLocks();
+    }
+
+    function toggleChainStepLock(groupId, connUid) {
+      const key = getChainLockKey(groupId, connUid);
+      if (chainLocks[key]) {
+        setGroupChainLock(groupId, connUid, null);
+        rerenderFromState();
+        return;
+      }
+      const grp = config.groups.find(g => g.id === groupId);
+      if (!grp || grp.mode !== "chain") return;
+      const groupConns = getOrderedGroupConnections(grp);
+      const currentSteps = evaluateGroupChain(grp, groupConns, lastLoadedState.byUid);
+      const step = currentSteps.get(connUid);
+      const row = step?.row;
+      if (!row) return;
+
+      const offsetMin = Math.max(0, Number(row.min) || 0);
+      setGroupChainLock(groupId, connUid, {
+        time: row.time,
+        schedTime: row.schedTime || "",
+        line: row.line,
+        direction: row.direction,
+        targetEpochMs: Date.now() + offsetMin * 60000
+      });
+      rerenderFromState();
+    }
 
     function clampAlarmLead(val, fallback = DEFAULT_ALARM_LEAD_MINUTES) {
       const parsed = Number(val);
@@ -2248,15 +2360,73 @@
       return `⏰ Wecker in ${next.min - leadMin} min (${leadLabel} vorher)${skipTag}`;
     }
 
-    function simulateChainFromIndex(groupConns, byUid, legMinutesMap, startIndex = 0, startOffsetMin = 0) {
+    function resolveLockedDepartureRow(validRows, lock) {
+      const normLine = normalizeLineToken(lock.line);
+      const sameLine = validRows.filter(r => normalizeLineToken(r.line) === normLine);
+      const pool = sameLine.length ? sameLine : validRows;
+
+      let chosen = pool.find(r => r.time === lock.time || (lock.schedTime && r.schedTime === lock.schedTime));
+      if (!chosen && Number.isFinite(Number(lock.targetEpochMs))) {
+        const expectedMin = Math.round((Number(lock.targetEpochMs) - Date.now()) / 60000);
+        if (expectedMin >= -2) {
+          chosen = pool.reduce((best, r) => {
+            const diff = Math.abs(Number(r.min) - expectedMin);
+            if (diff <= 6 && (!best || diff < best.diff)) return { row: r, diff };
+            return best;
+          }, null)?.row || null;
+        }
+      }
+
+      if (chosen) {
+        return { expired: false, row: chosen, min: Math.max(0, Number(chosen.min) || 0) };
+      }
+
+      if (Number.isFinite(Number(lock.targetEpochMs))) {
+        const diffMs = Number(lock.targetEpochMs) - Date.now();
+        if (diffMs < -LOCK_EXPIRE_GRACE_MS) {
+          return {
+            expired: true,
+            row: {
+              min: 0,
+              time: lock.time,
+              line: lock.line,
+              direction: lock.direction || ""
+            },
+            min: 0
+          };
+        }
+        const remainingMin = Math.max(0, Math.round(diffMs / 60000));
+        return {
+          expired: false,
+          row: {
+            min: remainingMin,
+            time: lock.time,
+            line: lock.line,
+            direction: lock.direction || ""
+          },
+          min: remainingMin
+        };
+      }
+
+      return { expired: true, row: { min: 0, time: lock.time, line: lock.line, direction: lock.direction || "" }, min: 0 };
+    }
+
+    function simulateChainFromIndex(groupConns, byUid, legMinutesMap, startIndex = 0, startOffsetMin = 0, lockEntry = null) {
       const stepsByUid = new Map();
       let earliestArrivalMin = null;
       let brokenChain = false;
+
+      const lockIndex = lockEntry ? groupConns.findIndex(c => c.uid === lockEntry.connUid) : -1;
 
       for (let idx = startIndex; idx < groupConns.length; idx++) {
         const conn = groupConns[idx];
         const entry = byUid.get(conn.uid);
         const legMinutes = clampLegMinutes(legMinutesMap?.[conn.uid], 5);
+
+        if (lockIndex >= 0 && idx < lockIndex) {
+          stepsByUid.set(conn.uid, { status: "pre_lock", arrivalMin: null, legMinutes });
+          continue;
+        }
 
         if (!entry) {
           stepsByUid.set(conn.uid, { status: "missing", arrivalMin: earliestArrivalMin, legMinutes });
@@ -2266,6 +2436,32 @@
 
         const view = applyConnectionFilters(entry.rawRows, conn);
         const validRows = (view.allActiveRows || []).filter(r => !r.cancelled && Number.isFinite(Number(r.min)));
+
+        if (lockIndex >= 0 && idx === lockIndex) {
+          const resolved = resolveLockedDepartureRow(validRows, lockEntry.lock);
+          if (resolved.expired) {
+            stepsByUid.set(conn.uid, {
+              status: "locked_expired",
+              locked: true,
+              row: resolved.row,
+              arrivalMin: null,
+              bufferMin: null,
+              legMinutes
+            });
+            brokenChain = true;
+            continue;
+          }
+          stepsByUid.set(conn.uid, {
+            status: "locked",
+            locked: true,
+            row: resolved.row,
+            arrivalMin: null,
+            bufferMin: null,
+            legMinutes
+          });
+          earliestArrivalMin = resolved.min + legMinutes;
+          continue;
+        }
 
         if (idx === startIndex) {
           const walk = startIndex === 0 ? walkInfoByStationId.get(conn.id) : null;
@@ -2321,14 +2517,16 @@
     }
 
     function evaluateGroupChain(grp, groupConns, byUid) {
-      return simulateChainFromIndex(groupConns, byUid, grp.legMinutes || {}, 0, 0);
+      const lockEntry = getGroupChainLock(grp.id);
+      return simulateChainFromIndex(groupConns, byUid, grp.legMinutes || {}, 0, 0, lockEntry);
     }
 
     function evaluateFasterWalkAlternative(grp, groupConns, byUid, primarySteps) {
       if (grp.mode !== "chain" || groupConns.length < 3) return null;
+      if (getGroupChainLock(grp.id)) return null;
 
       const walkMin = clampLegMinutes(CHAIN_SKIP_FIRST_WALK_MIN, 15);
-      const altSteps = simulateChainFromIndex(groupConns, byUid, grp.legMinutes || {}, 1, walkMin);
+      const altSteps = simulateChainFromIndex(groupConns, byUid, grp.legMinutes || {}, 1, walkMin, null);
 
       const lastConn = groupConns[groupConns.length - 1];
       const primaryLast = primarySteps.get(lastConn.uid);
@@ -2355,6 +2553,12 @@
       };
     }
 
+    function buildLockButtonHtml(groupId, connUid, isLocked, disabled = false) {
+      if (disabled) return "";
+      const title = isLocked ? "Sperre aufheben" : "Diese Abfahrt sperren";
+      return `<button type="button" class="lock-step-btn ${isLocked ? "active" : ""}" data-lock-group="${escapeHtml(groupId)}" data-lock-uid="${escapeHtml(connUid)}" title="${title}" aria-label="${title}">${isLocked ? "🔒" : "🔓"}</button>`;
+    }
+
     function buildGroupPreview(grp, groupConns, byUid, mode, chainSteps) {
       if (!groupConns.length) {
         return `<div class="group-preview-list"><div class="group-preview-row"><span class="group-preview-main" style="color:var(--muted);">Keine Abfahrten</span></div></div>`;
@@ -2365,18 +2569,38 @@
         const rowsHtml = groupConns.map((conn, idx) => {
           const station = escapeHtml(shortStationLabel(conn.title));
           const step = chainSteps.get(conn.uid);
+          const isLocked = Boolean(step?.locked);
+
+          if (step?.status === "pre_lock") {
+            return `<div class="group-preview-row pre-lock"><span class="group-preview-station">${station}</span><span class="group-preview-main" style="color:var(--muted);">Vor fixiertem Halt</span><span class="buffer-pill lock">Vorher</span></div>`;
+          }
+
+          if (step?.status === "locked_expired") {
+            const lockBtn = buildLockButtonHtml(grp.id, conn.uid, true, false);
+            return `<div class="group-preview-row locked miss"><span class="group-preview-station">${station}</span><strong>${escapeHtml(step.row.time)}</strong><span class="group-preview-main">${escapeHtml(step.row.line)} · Zeit vorbei</span><span class="buffer-pill miss">Abgelaufen</span>${lockBtn}</div>`;
+          }
+
           if (!step || step.status === "missing" || step.status === "unreached") {
             return `<div class="group-preview-row miss"><span class="group-preview-station">${station}</span><span class="group-preview-main" style="color:var(--muted);">Wartet auf vorherigen Halt</span><span class="buffer-pill miss">Offen</span></div>`;
           }
+
           if (step.status === "no_dep" || step.status === "no_connection") {
             const arrClock = Number.isFinite(step.arrivalMin) ? `ab ${formatClockFromOffset(step.arrivalMin)}` : "";
             return `<div class="group-preview-row miss"><span class="group-preview-station">${station}</span><strong>Kein Anschluss</strong><span class="group-preview-main">${escapeHtml(arrClock)}</span><span class="buffer-pill miss">Verpasst</span></div>`;
           }
+
           const r = step.row;
-          const timeLabel = idx === 0 ? (r.min === 0 && !r.cancelled ? "Jetzt" : `${r.min} min`) : `${r.time} (in ${r.min}m)`;
+          const timeLabel = isLocked
+            ? `${r.time} (in ${r.min}m)`
+            : idx === 0
+              ? (r.min === 0 && !r.cancelled ? "Jetzt" : `${r.min} min`)
+              : `${r.time} (in ${r.min}m)`;
           const main = `${r.line} → ${compactLabel(r.direction)}`;
-          let pillHtml = "", rowCls = "";
-          if (idx === 0) {
+          let pillHtml = "", rowCls = isLocked ? "locked" : "";
+
+          if (isLocked) {
+            pillHtml = `<span class="buffer-pill lock">Fix</span>`;
+          } else if (idx === 0) {
             pillHtml = step.bufferMin !== null
               ? `<span class="buffer-pill ${step.bufferMin < TIGHT_BUFFER_MIN ? "tight" : "ok"}">+${step.bufferMin}m Fußweg-Puffer</span>`
               : `<span class="buffer-pill start">Start</span>`;
@@ -2385,7 +2609,9 @@
             rowCls = isTight ? "warn" : "";
             pillHtml = `<span class="buffer-pill ${isTight ? "tight" : "ok"}">+${step.bufferMin}m Puffer</span>`;
           }
-          return `<div class="group-preview-row ${rowCls}"><span class="group-preview-station">${station}</span><strong>${escapeHtml(timeLabel)}</strong><span class="group-preview-main">${escapeHtml(main)}</span>${pillHtml}</div>`;
+
+          const lockBtn = buildLockButtonHtml(grp.id, conn.uid, isLocked, false);
+          return `<div class="group-preview-row ${rowCls}"><span class="group-preview-station">${station}</span><strong>${escapeHtml(timeLabel)}</strong><span class="group-preview-main">${escapeHtml(main)}</span>${pillHtml}${lockBtn}</div>`;
         }).join("");
 
         const alt = evaluateFasterWalkAlternative(grp, groupConns, byUid, chainSteps);
@@ -2411,7 +2637,14 @@
     }
 
     function buildChainCardBanner(step, idx) {
-      if (!step || idx === 0) return "";
+      if (!step) return "";
+      if (step.status === "locked") {
+        return `<div class="chain-note">🔒 Fixiert auf ${escapeHtml(step.row.line)} um ${escapeHtml(step.row.time)} – nachfolgende Anschlüsse richten sich danach.</div>`;
+      }
+      if (step.status === "locked_expired") {
+        return `<div class="chain-note miss">🔒 Fixierte Abfahrt (${escapeHtml(step.row.line)} ${escapeHtml(step.row.time)}) ist vorbei – Schloss antippen zum Lösen.</div>`;
+      }
+      if (idx === 0) return "";
       if (step.status === "no_connection" && Number.isFinite(step.arrivalMin)) {
         return `<div class="chain-note miss">Ankunft ca. ${escapeHtml(formatClockFromOffset(step.arrivalMin))} (in ${step.arrivalMin} min) – kein passender Anschluss im Zeitfenster.</div>`;
       }
@@ -2528,8 +2761,19 @@
           </section>`;
       }).join("");
 
+      area.querySelectorAll("[data-lock-group]").forEach(btn => {
+        btn.addEventListener("click", e => {
+          e.preventDefault();
+          e.stopPropagation();
+          const gid = btn.getAttribute("data-lock-group");
+          const uid = btn.getAttribute("data-lock-uid");
+          toggleChainStepLock(gid, uid);
+        });
+      });
+
       area.querySelectorAll("[data-toggle-group]").forEach(btn => {
-        btn.addEventListener("click", () => {
+        btn.addEventListener("click", e => {
+          if (e.target.closest("[data-lock-group]")) return;
           const gid = btn.getAttribute("data-toggle-group");
           const grp = config.groups.find(g => g.id === gid);
           if (!grp) return;
