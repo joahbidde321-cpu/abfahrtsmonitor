@@ -152,9 +152,59 @@
     .banner-title { font-weight: 700; margin-bottom: 3px; }
     .banner-link { display: inline-block; margin-top: 6px; color: #60a5fa; text-decoration: none; font-weight: 600; }
 
+    .group-section {
+      background: rgba(14, 21, 24, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 12px;
+      margin-bottom: 16px;
+    }
+
+    .group-toggle {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      padding: 2px 2px 4px;
+      text-align: left;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .group-title {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .group-sub {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 2px;
+    }
+
+    .group-body {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .group-section.collapsed .group-body { display: none; }
+
+    .group-section.open .chevron {
+      transform: rotate(180deg);
+      border-color: var(--accent);
+    }
+
     .card-swipe-wrap {
       position: relative;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       border-radius: 18px;
       overflow: hidden;
       background: rgba(59, 130, 246, 0.14);
@@ -162,9 +212,9 @@
       transition: border-color 0.15s ease, background 0.15s ease;
     }
 
-    .card-swipe-wrap.swiping {
-      border-color: rgba(59, 130, 246, 0.45);
-    }
+    .card-swipe-wrap:last-child { margin-bottom: 0; }
+
+    .card-swipe-wrap.swiping { border-color: rgba(59, 130, 246, 0.45); }
 
     .card-swipe-wrap.swipe-ready {
       background: rgba(34, 197, 94, 0.22);
@@ -199,14 +249,8 @@
       will-change: transform;
     }
 
-    .card.dragging {
-      transition: none;
-    }
-
-    .card.long-pressing {
-      border-color: var(--accent);
-      transform: scale(0.992);
-    }
+    .card.dragging { transition: none; }
+    .card.long-pressing { border-color: var(--accent); transform: scale(0.992); }
 
     .card-toggle {
       width: 100%;
@@ -593,6 +637,27 @@
       color: var(--text);
     }
 
+    .group-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .group-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .group-chip input { width: auto; margin: 0; accent-color: var(--accent); }
+
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
 
@@ -695,8 +760,8 @@
     <div class="top">
       <h1 id="appTitle">Frankfurt Abfahrten</h1>
       <div class="actions">
-        <button class="pill-btn" id="expandAllBtn" type="button" title="Alle aufklappen">Alle auf</button>
-        <button class="pill-btn" id="collapseAllBtn" type="button" title="Alle einklappen">Alle zu</button>
+        <button class="pill-btn" id="expandAllBtn" type="button" title="Gruppen & Karten aufklappen">Alle auf</button>
+        <button class="pill-btn" id="collapseAllBtn" type="button" title="Gruppen & Karten einklappen">Alle zu</button>
         <button class="icon-btn" id="refreshBtn" title="Aktualisieren">↻</button>
         <button class="icon-btn" id="settingsBtn" title="Einstellungen">⚙</button>
       </div>
@@ -721,11 +786,20 @@
       </div>
 
       <div class="tabs">
-        <button class="tab-btn active" data-tab="connections">Verbindungen</button>
-        <button class="tab-btn" data-tab="api">RMV API & System</button>
+        <button class="tab-btn active" data-tab="connections">Gruppen &amp; Verbindungen</button>
+        <button class="tab-btn" data-tab="api">RMV API &amp; System</button>
       </div>
 
       <div id="tab-connections">
+        <div class="card" style="margin-bottom:14px;">
+          <h2 style="font-size:16px;margin-bottom:10px;">Gruppen verwalten</h2>
+          <div id="groupsList"></div>
+          <div class="row" style="margin-top:8px;">
+            <input id="newGroupNameInput" placeholder="Neue Gruppe, z. B. Arbeit" style="flex:1;" />
+            <button class="btn sm primary" type="button" id="addGroupBtn">Gruppe anlegen</button>
+          </div>
+        </div>
+
         <div id="connectionsList"></div>
 
         <div class="card" style="margin-top:14px;">
@@ -755,6 +829,10 @@
               <input id="connId" placeholder="z. B. 3000049" />
             </div>
           </div>
+          <div class="field">
+            <label>Gruppen (Mehrfachauswahl möglich)</label>
+            <div id="newConnGroupsBox" class="group-chips"></div>
+          </div>
           <div class="grid-2">
             <div class="field">
               <label for="connMax">Max. Abfahrten</label>
@@ -783,7 +861,7 @@
         </div>
 
         <div class="card" style="margin-top:14px;">
-          <h2 style="font-size:16px;">Verbindungen exportieren / importieren</h2>
+          <h2 style="font-size:16px;">Verbindungen &amp; Gruppen exportieren / importieren</h2>
           <div class="card-sub" style="margin-bottom:10px;">JSON ohne API-Key – ideal zum Übertragen zwischen iPhone und Android.</div>
           <div class="row" style="margin-bottom:10px;">
             <button class="btn sm" type="button" id="exportJsonBtn">JSON erzeugen</button>
@@ -796,7 +874,7 @@
           </div>
           <div class="field">
             <label for="ioJsonTextarea">JSON-Daten (Export oder Einfügen zum Import)</label>
-            <textarea id="ioJsonTextarea" class="io-area" placeholder='{"connections":[...]}'></textarea>
+            <textarea id="ioJsonTextarea" class="io-area" placeholder='{"groups":[...],"connections":[...]}'></textarea>
           </div>
           <div class="row">
             <button class="btn sm primary" type="button" id="importReplaceBtn">Import: Ersetzen</button>
@@ -847,7 +925,7 @@
 
         <div class="row">
           <button class="btn" id="testApiBtn">API-Key testen</button>
-          <button class="btn primary" id="saveApiBtn">Speichern & Laden</button>
+          <button class="btn primary" id="saveApiBtn">Speichern &amp; Laden</button>
         </div>
 
         <div id="diagBox" class="diag hidden"></div>
@@ -856,7 +934,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "rmv_monitor_config_v2";
+    const STORAGE_KEY = "rmv_monitor_config_v3";
+    const LEGACY_STORAGE_KEY = "rmv_monitor_config_v2";
     const WEATHER_CACHE_KEY = "ffm_weather_cache_v1";
     const WEATHER_TTL_MS = 15 * 60 * 1000;
     const FRANKFURT_WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=50.1109&longitude=8.6821&current=temperature_2m,weather_code,is_day&timezone=Europe%2FBerlin";
@@ -871,10 +950,12 @@
     const MIN_ALARM_LEAD_MINUTES = 1;
     const MAX_ALARM_LEAD_MINUTES = 30;
     const SHORTCUT_NAME = "RMV Alarm";
+    const FETCH_TIMEOUT_MS = 12000;
 
     const MAX_DISPLAY_JOURNEYS = 100;
     const FIXED_PROXY_MODE = "custom";
     const FIXED_WORKER_URL = "https://rmv-proxy.joahbidde321.workers.dev";
+    const DEFAULT_GROUP_ID = "grp_allgemein";
 
     const FALLBACK_COORDS = {
       "3000137": { lat: 50.1055, lon: 8.5988 },
@@ -893,13 +974,18 @@
       rail: "Bahn"
     };
 
+    const DEFAULT_GROUPS = [
+      { id: "grp_arbeit", name: "Arbeit", collapsed: false },
+      { id: DEFAULT_GROUP_ID, name: "Weitere Stationen", collapsed: true }
+    ];
+
     const DEFAULT_CONNECTIONS = [
-      { id: "3000137", title: "Frankfurt (Main) Neumarkt", subtitle: "59", maxJourneys: 3, lineFilter: "", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1055, lon: 8.5988 },
-      { id: "3000140", title: "Frankfurt (Main) Nied Bahnhof", subtitle: "S1, S2, S6", maxJourneys: 3, lineFilter: "S1, S2, S6", directionFilter: "", dirPresetA: "Dietzenbach, Rödermark", dirPresetB: "Wiesbaden", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1046, lon: 8.5957 },
-      { id: "3000010", title: "Frankfurt Hbf", subtitle: "ICE, 1, 3, 40, 52, ECE", maxJourneys: 3, lineFilter: "U4", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "b", activeTransportMode: "all", collapsed: true, lat: 50.1071, lon: 8.6638 },
-      { id: "3000004", title: "F Willy-Brandt-Platz", subtitle: "U1, U2, U3, U4, U5, U8", maxJourneys: 3, lineFilter: "U1, U2, U3, U4, U5, U8", directionFilter: "", dirPresetA: "Ginnheim, Eschbach, Oberursel, Riedberg", dirPresetB: "", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1128, lon: 8.6725 },
-      { id: "3000001", title: "Hauptwache", subtitle: "", maxJourneys: 3, lineFilter: "S1, S2", directionFilter: "", dirPresetA: "Wiesbaden, Niedernhausen", dirPresetB: "Rödermark, Dietzenbach", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1144, lon: 8.6783 },
-      { id: "3001997", title: "F Nied Bf/Friedhof Bus", subtitle: "59", maxJourneys: 3, lineFilter: "59", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1036, lon: 8.5936 }
+      { uid: "conn_neumarkt", id: "3000137", title: "Frankfurt (Main) Neumarkt", subtitle: "59", groupIds: ["grp_arbeit"], maxJourneys: 3, lineFilter: "", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1055, lon: 8.5988 },
+      { uid: "conn_nied_bf", id: "3000140", title: "Frankfurt (Main) Nied Bahnhof", subtitle: "S1, S2, S6", groupIds: ["grp_arbeit"], maxJourneys: 3, lineFilter: "S1, S2, S6", directionFilter: "", dirPresetA: "Dietzenbach, Rödermark", dirPresetB: "Wiesbaden", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1046, lon: 8.5957 },
+      { uid: "conn_hbf", id: "3000010", title: "Frankfurt Hbf", subtitle: "ICE, 1, 3, 40, 52, ECE", groupIds: [DEFAULT_GROUP_ID], maxJourneys: 3, lineFilter: "U4", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "b", activeTransportMode: "all", collapsed: true, lat: 50.1071, lon: 8.6638 },
+      { uid: "conn_wbp", id: "3000004", title: "F Willy-Brandt-Platz", subtitle: "U1, U2, U3, U4, U5, U8", groupIds: [DEFAULT_GROUP_ID], maxJourneys: 3, lineFilter: "U1, U2, U3, U4, U5, U8", directionFilter: "", dirPresetA: "Ginnheim, Eschbach, Oberursel, Riedberg", dirPresetB: "", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1128, lon: 8.6725 },
+      { uid: "conn_hauptwache", id: "3000001", title: "Hauptwache", subtitle: "", groupIds: [DEFAULT_GROUP_ID], maxJourneys: 3, lineFilter: "S1, S2", directionFilter: "", dirPresetA: "Wiesbaden, Niedernhausen", dirPresetB: "Rödermark, Dietzenbach", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1144, lon: 8.6783 },
+      { uid: "conn_nied_bus", id: "3001997", title: "F Nied Bf/Friedhof Bus", subtitle: "59", groupIds: ["grp_arbeit", DEFAULT_GROUP_ID], maxJourneys: 3, lineFilter: "59", directionFilter: "", dirPresetA: "", dirPresetB: "", activeDirMode: "a", activeTransportMode: "all", collapsed: true, lat: 50.1036, lon: 8.5936 }
     ];
 
     const memoryStorage = new Map();
@@ -914,7 +1000,11 @@
 
     const walkInfoByStationId = new Map();
     const alarmInfoByStationId = new Map();
-    const suppressedClickCards = new Set();
+    const suppressedClickKeys = new Set();
+    const lastGoodFetchByKey = new Map();
+    const inFlightFetches = new Map();
+
+    let lastLoadedState = { byUid: new Map(), mode: "demo", renderList: [] };
 
     function clampAlarmLead(val, fallback = DEFAULT_ALARM_LEAD_MINUTES) {
       const parsed = Number(val);
@@ -931,11 +1021,7 @@
       const walk = walkInfoByStationId.get(stationId);
       const hasWalkBox = Boolean(walk && !walk.error && !walk.loading && Number.isFinite(Number(walk.minutes)));
       const walkMinutes = hasWalkBox ? Math.max(0, Math.round(Number(walk.minutes))) : 0;
-      return {
-        baseLead,
-        walkMinutes,
-        totalLead: baseLead + walkMinutes
-      };
+      return { baseLead, walkMinutes, totalLead: baseLead + walkMinutes };
     }
 
     function parseCoord(val) {
@@ -951,6 +1037,151 @@
 
     function normalizeExtId(val) {
       return String(val || "").replace(/^0+/, "").trim();
+    }
+
+    function normalizeGroup(g, idx = 0) {
+      const id = String(g?.id || `grp_${idx + 1}`).trim() || `grp_${idx + 1}`;
+      const name = String(g?.name || `Gruppe ${idx + 1}`).trim() || `Gruppe ${idx + 1}`;
+      return {
+        id,
+        name,
+        collapsed: typeof g?.collapsed === "boolean" ? g.collapsed : false
+      };
+    }
+
+    function clampJourneys(val, fallback = 6) {
+      const parsed = Number(val);
+      if (!Number.isFinite(parsed)) return fallback;
+      return Math.min(MAX_DISPLAY_JOURNEYS, Math.max(1, Math.round(parsed)));
+    }
+
+    function normalizeConnection(c, validGroupIds = null, idx = 0) {
+      const id = String(c?.id || "").trim();
+      const uid = String(c?.uid || `conn_${id}_${idx}`).trim();
+      const mode = c?.activeDirMode;
+      const tMode = String(c?.activeTransportMode || "all").toLowerCase();
+      const validTransport = ["all", "s", "u", "tram", "bus", "rail"];
+      const lat = parseCoord(c?.lat);
+      const lon = parseCoord(c?.lon);
+      const hasValidCoords = isValidCoordPair(lat, lon);
+      const fallback = FALLBACK_COORDS[id];
+
+      let groupIds = Array.isArray(c?.groupIds)
+        ? c.groupIds.map(x => String(x || "").trim()).filter(Boolean)
+        : (typeof c?.group === "string" && c.group.trim() ? [c.group.trim()] : []);
+
+      if (validGroupIds && validGroupIds.size > 0) {
+        groupIds = [...new Set(groupIds.filter(gid => validGroupIds.has(gid)))];
+      } else {
+        groupIds = [...new Set(groupIds)];
+      }
+      if (!groupIds.length) {
+        groupIds = [validGroupIds?.has(DEFAULT_GROUP_ID) ? DEFAULT_GROUP_ID : ([...(validGroupIds || [])][0] || DEFAULT_GROUP_ID)];
+      }
+
+      const cardCollapsedByGroup = {};
+      if (c?.cardCollapsedByGroup && typeof c.cardCollapsedByGroup === "object") {
+        for (const [k, v] of Object.entries(c.cardCollapsedByGroup)) {
+          cardCollapsedByGroup[String(k)] = Boolean(v);
+        }
+      }
+
+      return {
+        uid,
+        id,
+        title: String(c?.title || "Verbindung").trim(),
+        subtitle: String(c?.subtitle || "").trim(),
+        groupIds,
+        cardCollapsedByGroup,
+        maxJourneys: clampJourneys(c?.maxJourneys, 6),
+        lineFilter: String(c?.lineFilter || "").trim(),
+        directionFilter: String(c?.directionFilter || "").trim(),
+        dirPresetA: String(c?.dirPresetA || "").trim(),
+        dirPresetB: String(c?.dirPresetB || "").trim(),
+        activeDirMode: mode === "a" || mode === "b" ? mode : "all",
+        activeTransportMode: validTransport.includes(tMode) ? tMode : "all",
+        collapsed: typeof c?.collapsed === "boolean" ? c.collapsed : true,
+        lat: hasValidCoords ? lat : (fallback ? fallback.lat : null),
+        lon: hasValidCoords ? lon : (fallback ? fallback.lon : null)
+      };
+    }
+
+    function ensureGroupsAndConnections(groupsRaw, connsRaw) {
+      const groups = (Array.isArray(groupsRaw) && groupsRaw.length ? groupsRaw : DEFAULT_GROUPS)
+        .map(normalizeGroup);
+      const seen = new Set();
+      const uniqueGroups = [];
+      for (const g of groups) {
+        if (!seen.has(g.id)) {
+          seen.add(g.id);
+          uniqueGroups.push(g);
+        }
+      }
+      if (!uniqueGroups.length) uniqueGroups.push(...DEFAULT_GROUPS.map(normalizeGroup));
+      const validIds = new Set(uniqueGroups.map(g => g.id));
+      const connections = (Array.isArray(connsRaw) && connsRaw.length ? connsRaw : DEFAULT_CONNECTIONS)
+        .map((c, i) => normalizeConnection(c, validIds, i))
+        .filter(c => c.id);
+      return { groups: uniqueGroups, connections: connections.length ? connections : DEFAULT_CONNECTIONS.map((c, i) => normalizeConnection(c, validIds, i)) };
+    }
+
+    function loadConfig() {
+      const base = {
+        title: "Frankfurt Abfahrten",
+        apiKey: "",
+        alarmLeadMinutes: DEFAULT_ALARM_LEAD_MINUTES,
+        showWeather: true,
+        showSp500: true,
+        proxyMode: FIXED_PROXY_MODE,
+        customProxy: FIXED_WORKER_URL,
+        groups: DEFAULT_GROUPS.map(normalizeGroup),
+        connections: DEFAULT_CONNECTIONS.map((c, i) => normalizeConnection(c, null, i))
+      };
+      try {
+        const raw = safeStorage.get(STORAGE_KEY) || safeStorage.get(LEGACY_STORAGE_KEY);
+        if (!raw) return base;
+        const parsed = JSON.parse(raw);
+        const migrated = ensureGroupsAndConnections(parsed.groups, parsed.connections);
+        return {
+          ...base,
+          ...parsed,
+          title: typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim() : base.title,
+          alarmLeadMinutes: clampAlarmLead(parsed.alarmLeadMinutes, DEFAULT_ALARM_LEAD_MINUTES),
+          showWeather: typeof parsed.showWeather === "boolean" ? parsed.showWeather : true,
+          showSp500: typeof parsed.showSp500 === "boolean" ? parsed.showSp500 : true,
+          proxyMode: FIXED_PROXY_MODE,
+          customProxy: FIXED_WORKER_URL,
+          groups: migrated.groups,
+          connections: migrated.connections
+        };
+      } catch (_) {
+        return base;
+      }
+    }
+
+    let config = loadConfig();
+    saveConfig();
+
+    function saveConfig() {
+      config.alarmLeadMinutes = clampAlarmLead(config.alarmLeadMinutes, DEFAULT_ALARM_LEAD_MINUTES);
+      config.proxyMode = FIXED_PROXY_MODE;
+      config.customProxy = FIXED_WORKER_URL;
+      safeStorage.set(STORAGE_KEY, JSON.stringify(config));
+    }
+
+    function isCardCollapsedInGroup(conn, groupId) {
+      if (conn.cardCollapsedByGroup && Object.prototype.hasOwnProperty.call(conn.cardCollapsedByGroup, groupId)) {
+        return Boolean(conn.cardCollapsedByGroup[groupId]);
+      }
+      return conn.collapsed !== false;
+    }
+
+    function setCardCollapsedInGroup(conn, groupId, collapsed) {
+      if (!conn.cardCollapsedByGroup || typeof conn.cardCollapsedByGroup !== "object") {
+        conn.cardCollapsedByGroup = {};
+      }
+      conn.cardCollapsedByGroup[groupId] = Boolean(collapsed);
+      conn.collapsed = Boolean(collapsed);
     }
 
     function mapWeatherCode(code, isDay = 1) {
@@ -977,57 +1208,35 @@
     function renderWeatherPill(data) {
       const el = document.getElementById("weatherBadge");
       if (!el) return;
-      if (config.showWeather === false) {
-        el.classList.add("hidden");
-        return;
-      }
+      if (config.showWeather === false) { el.classList.add("hidden"); return; }
       if (!data || !Number.isFinite(Number(data.temp))) {
-        el.className = "weather-pill muted";
-        el.textContent = "🌤 -- °C";
-        return;
+        el.className = "weather-pill muted"; el.textContent = "🌤 -- °C"; return;
       }
       const info = mapWeatherCode(data.code, data.isDay);
       const rounded = Math.round(Number(data.temp));
-      const updated = data.fetchedAt
-        ? new Date(data.fetchedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
-        : "";
+      const updated = data.fetchedAt ? new Date(data.fetchedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "";
       el.className = "weather-pill";
       el.title = `Frankfurt am Main: ${info.label} (${data.temp}°C)${updated ? ` · Stand ${updated}` : ""} · Open-Meteo`;
       el.innerHTML = `<span>${info.icon}</span><span>${rounded}°C</span><span class="weather-desc">${escapeHtml(info.label)}</span>`;
     }
 
     async function loadWeather(force = false) {
-      if (config.showWeather === false) {
-        syncAuxVisibility();
-        return;
-      }
-
+      if (config.showWeather === false) { syncAuxVisibility(); return; }
       let cached = null;
-      try {
-        const raw = safeStorage.get(WEATHER_CACHE_KEY);
-        if (raw) cached = JSON.parse(raw);
-      } catch (_) {}
-
+      try { const raw = safeStorage.get(WEATHER_CACHE_KEY); if (raw) cached = JSON.parse(raw); } catch (_) {}
       if (cached) {
         renderWeatherPill(cached);
         const age = Date.now() - Number(cached.fetchedAt || 0);
         if (!force && age < WEATHER_TTL_MS) return;
         if (force && age < 2 * 60 * 1000) return;
       }
-
       try {
         const resp = await fetchWithTimeout(FRANKFURT_WEATHER_URL, 6000);
         if (!resp.ok) return;
         const json = await resp.json();
         const cur = json?.current;
         if (!cur || !Number.isFinite(Number(cur.temperature_2m))) return;
-
-        const payload = {
-          temp: Number(cur.temperature_2m),
-          code: Number(cur.weather_code ?? -1),
-          isDay: Number(cur.is_day ?? 1),
-          fetchedAt: Date.now()
-        };
+        const payload = { temp: Number(cur.temperature_2m), code: Number(cur.weather_code ?? -1), isDay: Number(cur.is_day ?? 1), fetchedAt: Date.now() };
         safeStorage.set(WEATHER_CACHE_KEY, JSON.stringify(payload));
         renderWeatherPill(payload);
       } catch (_) {}
@@ -1036,51 +1245,31 @@
     function renderSp500Pill(data) {
       const el = document.getElementById("sp500Badge");
       if (!el) return;
-      if (config.showSp500 === false) {
-        el.classList.add("hidden");
-        return;
-      }
+      if (config.showSp500 === false) { el.classList.add("hidden"); return; }
       if (!data || !Number.isFinite(Number(data.pct))) {
-        el.className = "market-pill muted";
-        el.textContent = "📈 S&P 500 --";
-        return;
+        el.className = "market-pill muted"; el.textContent = "📈 S&P 500 --"; return;
       }
-
       const pct = Number(data.pct);
       const sign = pct > 0 ? "+" : "";
       const cls = pct === 0 ? "flat" : (pct > 0 ? "up" : "down");
       const pctText = `${sign}${pct.toFixed(2).replace(".", ",")}%`;
-      const priceText = Number.isFinite(Number(data.price))
-        ? Number(data.price).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-        : "";
-      const updated = data.fetchedAt
-        ? new Date(data.fetchedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
-        : "";
-
+      const priceText = Number.isFinite(Number(data.price)) ? Number(data.price).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
+      const updated = data.fetchedAt ? new Date(data.fetchedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "";
       el.className = "market-pill";
       el.title = `S&P 500${priceText ? `: ${priceText}` : ""} (${pctText})${updated ? ` · Stand ${updated}` : ""}`;
       el.innerHTML = `<span>S&amp;P 500</span><span class="market-chg ${cls}">${escapeHtml(pctText)}</span>`;
     }
 
     async function loadSp500(force = false) {
-      if (config.showSp500 === false) {
-        syncAuxVisibility();
-        return;
-      }
-
+      if (config.showSp500 === false) { syncAuxVisibility(); return; }
       let cached = null;
-      try {
-        const raw = safeStorage.get(SP500_CACHE_KEY);
-        if (raw) cached = JSON.parse(raw);
-      } catch (_) {}
-
+      try { const raw = safeStorage.get(SP500_CACHE_KEY); if (raw) cached = JSON.parse(raw); } catch (_) {}
       if (cached && Number.isFinite(Number(cached.pct))) {
         renderSp500Pill(cached);
         const age = Date.now() - Number(cached.fetchedAt || 0);
         if (!force && age < SP500_TTL_MS) return;
         if (force && age < 2 * 60 * 1000) return;
       }
-
       try {
         const resp = await fetchWithTimeout(buildRequestUrl(SP500_CHART_URL), 7000);
         if (!resp.ok) return;
@@ -1088,96 +1277,15 @@
         const meta = json?.chart?.result?.[0]?.meta;
         const price = Number(meta?.regularMarketPrice);
         const prevClose = Number(meta?.previousClose ?? meta?.chartPreviousClose);
-
         let pct = Number(meta?.regularMarketChangePercent);
         if (!Number.isFinite(pct) && Number.isFinite(price) && Number.isFinite(prevClose) && prevClose !== 0) {
           pct = ((price - prevClose) / prevClose) * 100;
         }
         if (!Number.isFinite(pct)) return;
-
         const payload = { price: Number.isFinite(price) ? price : null, pct, fetchedAt: Date.now() };
         safeStorage.set(SP500_CACHE_KEY, JSON.stringify(payload));
         renderSp500Pill(payload);
       } catch (_) {}
-    }
-
-    function clampJourneys(val, fallback = 6) {
-      const parsed = Number(val);
-      if (!Number.isFinite(parsed)) return fallback;
-      return Math.min(MAX_DISPLAY_JOURNEYS, Math.max(1, Math.round(parsed)));
-    }
-
-    function normalizeConnection(c) {
-      const id = String(c?.id || "").trim();
-      const mode = c?.activeDirMode;
-      const tMode = String(c?.activeTransportMode || "all").toLowerCase();
-      const validTransport = ["all", "s", "u", "tram", "bus", "rail"];
-      const lat = parseCoord(c?.lat);
-      const lon = parseCoord(c?.lon);
-      const hasValidCoords = isValidCoordPair(lat, lon);
-      const fallback = FALLBACK_COORDS[id];
-
-      return {
-        id,
-        title: String(c?.title || "Verbindung").trim(),
-        subtitle: String(c?.subtitle || "").trim(),
-        maxJourneys: clampJourneys(c?.maxJourneys, 6),
-        lineFilter: String(c?.lineFilter || "").trim(),
-        directionFilter: String(c?.directionFilter || "").trim(),
-        dirPresetA: String(c?.dirPresetA || "").trim(),
-        dirPresetB: String(c?.dirPresetB || "").trim(),
-        activeDirMode: mode === "a" || mode === "b" ? mode : "all",
-        activeTransportMode: validTransport.includes(tMode) ? tMode : "all",
-        collapsed: typeof c?.collapsed === "boolean" ? c.collapsed : true,
-        lat: hasValidCoords ? lat : (fallback ? fallback.lat : null),
-        lon: hasValidCoords ? lon : (fallback ? fallback.lon : null)
-      };
-    }
-
-    function loadConfig() {
-      const base = {
-        title: "Frankfurt Abfahrten",
-        apiKey: "",
-        alarmLeadMinutes: DEFAULT_ALARM_LEAD_MINUTES,
-        showWeather: true,
-        showSp500: true,
-        proxyMode: FIXED_PROXY_MODE,
-        customProxy: FIXED_WORKER_URL,
-        connections: DEFAULT_CONNECTIONS.map(normalizeConnection)
-      };
-      try {
-        const raw = safeStorage.get(STORAGE_KEY);
-        if (!raw) return base;
-        const parsed = JSON.parse(raw);
-        const hasConnectionsField = Array.isArray(parsed.connections);
-        const list = hasConnectionsField
-          ? parsed.connections.map(normalizeConnection).filter(c => c.id)
-          : DEFAULT_CONNECTIONS.map(normalizeConnection);
-        return {
-          ...base,
-          ...parsed,
-          title: typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim() : base.title,
-          alarmLeadMinutes: clampAlarmLead(parsed.alarmLeadMinutes, DEFAULT_ALARM_LEAD_MINUTES),
-          showWeather: typeof parsed.showWeather === "boolean" ? parsed.showWeather : true,
-          showSp500: typeof parsed.showSp500 === "boolean" ? parsed.showSp500 : true,
-          proxyMode: FIXED_PROXY_MODE,
-          customProxy: FIXED_WORKER_URL,
-          connections: list.length ? list : DEFAULT_CONNECTIONS.map(normalizeConnection)
-        };
-      } catch (_) {
-        return base;
-      }
-    }
-
-    let config = loadConfig();
-    saveConfig();
-    let lastLoadedState = { items: [], mode: "demo" };
-
-    function saveConfig() {
-      config.alarmLeadMinutes = clampAlarmLead(config.alarmLeadMinutes, DEFAULT_ALARM_LEAD_MINUTES);
-      config.proxyMode = FIXED_PROXY_MODE;
-      config.customProxy = FIXED_WORKER_URL;
-      safeStorage.set(STORAGE_KEY, JSON.stringify(config));
     }
 
     function setIoStatus(text, state = "") {
@@ -1189,14 +1297,15 @@
     function buildExportPayload() {
       return {
         app: "Frankfurt Abfahrten",
-        version: 1,
+        version: 2,
         exportedAt: new Date().toISOString(),
         title: config.title || "Frankfurt Abfahrten",
-        connections: config.connections.map(normalizeConnection)
+        groups: config.groups.map(normalizeGroup),
+        connections: config.connections.map((c, i) => normalizeConnection(c, null, i))
       };
     }
 
-    function parseImportedConnections(rawText) {
+    function parseImportedData(rawText) {
       const parsed = JSON.parse(rawText);
       const rawList = Array.isArray(parsed)
         ? parsed
@@ -1204,11 +1313,10 @@
           ? parsed.connections
           : null;
       if (!rawList) throw new Error("JSON muss ein Array oder ein Objekt mit 'connections' enthalten.");
-      const normalized = rawList.map(normalizeConnection).filter(c => c.id);
-      if (!normalized.length) throw new Error("Keine gültigen Verbindungen mit Stations-ID (id) gefunden.");
       return {
         title: typeof parsed?.title === "string" && parsed.title.trim() ? parsed.title.trim() : "",
-        connections: normalized
+        groups: Array.isArray(parsed?.groups) ? parsed.groups.map(normalizeGroup) : [],
+        rawConnections: rawList
       };
     }
 
@@ -1246,7 +1354,7 @@
       return `${base}/?url=${encodeURIComponent(targetUrl)}`;
     }
 
-    async function fetchWithTimeout(url, timeoutMs = 7000) {
+    async function fetchWithTimeout(url, timeoutMs = FETCH_TIMEOUT_MS) {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       try {
@@ -1262,29 +1370,20 @@
         : Array.isArray(json?.StopLocation)
           ? json.StopLocation.map(s => ({ StopLocation: s }))
           : [];
-
       const hits = [];
       for (const entry of rawList) {
         const stop = entry?.StopLocation || entry?.stopLocation || entry;
         if (!stop || !stop.name) continue;
         const extId = String(stop.extId || stop.id || "").trim();
         if (!extId) continue;
-
         const lat = parseCoord(stop.lat ?? stop.y);
         const lon = parseCoord(stop.lon ?? stop.x);
-
-        const products = Array.isArray(stop.products)
-          ? stop.products
-          : Array.isArray(stop.productAtStop)
-            ? stop.productAtStop
-            : [];
-
+        const products = Array.isArray(stop.products) ? stop.products : Array.isArray(stop.productAtStop) ? stop.productAtStop : [];
         const lineNames = [];
         for (const p of products) {
           const n = String(p?.line || p?.name || p?.catOut || "").trim();
           if (n && !lineNames.includes(n)) lineNames.push(n);
         }
-
         hits.push({
           extId,
           name: String(stop.name).trim(),
@@ -1301,13 +1400,7 @@
       const statusEl = document.getElementById("stationSearchStatus");
       const listEl = document.getElementById("stationSearchResults");
       if (message) statusEl.textContent = message;
-
-      if (!hits.length) {
-        listEl.innerHTML = "";
-        listEl.classList.add("hidden");
-        return;
-      }
-
+      if (!hits.length) { listEl.innerHTML = ""; listEl.classList.add("hidden"); return; }
       listEl.classList.remove("hidden");
       listEl.innerHTML = hits.map((h, i) => `
         <button type="button" class="search-item" data-hit-idx="${i}">
@@ -1315,7 +1408,6 @@
           <div class="search-item-sub">ID ${escapeHtml(h.extId)}${h.subtitle ? ` · ${escapeHtml(h.subtitle)}` : ""}</div>
         </button>
       `).join("");
-
       listEl.querySelectorAll("[data-hit-idx]").forEach(btn => {
         btn.addEventListener("click", () => {
           const hit = hits[Number(btn.getAttribute("data-hit-idx"))];
@@ -1324,13 +1416,10 @@
           document.getElementById("connId").value = hit.extId;
           document.getElementById("connTitle").dataset.lat = hit.lat ?? "";
           document.getElementById("connTitle").dataset.lon = hit.lon ?? "";
-
           const subEl = document.getElementById("connSubtitle");
           if (hit.subtitle && !subEl.value.trim()) subEl.value = hit.subtitle;
-
           const lineFilterEl = document.getElementById("connLineFilter");
-          if (hit.lineFilterHint && !lineFilterEl.value.trim()) lineFilterEl.value = lineFilterEl.value || hit.lineFilterHint;
-
+          if (hit.lineFilterHint && !lineFilterEl.value.trim()) lineFilterEl.value = hit.lineFilterHint;
           statusEl.textContent = `Übernommen: ${hit.name} (ID ${hit.extId}).`;
           listEl.classList.add("hidden");
         });
@@ -1342,10 +1431,9 @@
       const statusEl = document.getElementById("stationSearchStatus");
       if (query.length < 2) { statusEl.textContent = "Bitte mindestens 2 Zeichen eingeben."; return; }
       if (!config.apiKey || !config.apiKey.trim()) { statusEl.textContent = "Kein RMV API-Key hinterlegt."; return; }
-
       statusEl.textContent = "Suche Haltestellen …";
       try {
-        const resp = await fetchWithTimeout(buildRequestUrl(buildLocationSearchUrl(query)), 7000);
+        const resp = await fetchWithTimeout(buildRequestUrl(buildLocationSearchUrl(query)), 8000);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const json = await resp.json();
         const hits = parseLocationHits(json);
@@ -1361,9 +1449,7 @@
       const toRad = d => (d * Math.PI) / 180;
       const dLat = toRad(lat2 - lat1);
       const dLon = toRad(lon2 - lon1);
-      const a =
-        Math.sin(dLat / 2) ** 2 +
-        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
       return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
@@ -1374,15 +1460,8 @@
 
     function getCurrentPositionOnce() {
       return new Promise((resolve, reject) => {
-        if (!navigator.geolocation) {
-          reject(new Error("Geolocation wird von diesem Browser nicht unterstützt."));
-          return;
-        }
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true,
-          timeout: 9000,
-          maximumAge: 30000
-        });
+        if (!navigator.geolocation) { reject(new Error("Geolocation wird von diesem Browser nicht unterstützt.")); return; }
+        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 9000, maximumAge: 30000 });
       });
     }
 
@@ -1390,54 +1469,29 @@
       const targetId = normalizeExtId(conn.id);
       const validHits = hits.filter(h => isValidCoordPair(h.lat, h.lon));
       if (!validHits.length) return null;
-
-      const exactId = validHits.find(h => normalizeExtId(h.extId) === targetId);
-      if (exactId) return exactId;
-
-      return null;
+      return validHits.find(h => normalizeExtId(h.extId) === targetId) || null;
     }
 
     async function resolveStationCoords(conn, forceRefresh = false) {
       const targetId = normalizeExtId(conn.id);
       const fb = FALLBACK_COORDS[conn.id];
-
       if (config.apiKey && config.apiKey.trim()) {
-        const queries = [conn.id, conn.title].filter(Boolean);
-        for (const query of queries) {
+        for (const query of [conn.id, conn.title].filter(Boolean)) {
           try {
             const resp = await fetchWithTimeout(buildRequestUrl(buildLocationSearchUrl(query)), 6000);
             if (!resp.ok) continue;
             const json = await resp.json();
-            const hits = parseLocationHits(json);
-            const match = pickVerifiedRmvMatch(hits, conn);
+            const match = pickVerifiedRmvMatch(parseLocationHits(json), conn);
             if (match && normalizeExtId(match.extId) === targetId) {
-              const changed =
-                !isValidCoordPair(conn.lat, conn.lon) ||
-                haversineMeters(conn.lat, conn.lon, match.lat, match.lon) > 150;
-              conn.lat = match.lat;
-              conn.lon = match.lon;
-              saveConfig();
-              return {
-                lat: match.lat,
-                lon: match.lon,
-                source: changed || forceRefresh ? "RMV (aktualisiert)" : "RMV"
-              };
+              const changed = !isValidCoordPair(conn.lat, conn.lon) || haversineMeters(conn.lat, conn.lon, match.lat, match.lon) > 150;
+              conn.lat = match.lat; conn.lon = match.lon; saveConfig();
+              return { lat: match.lat, lon: match.lon, source: changed || forceRefresh ? "RMV (aktualisiert)" : "RMV" };
             }
           } catch (_) {}
         }
       }
-
-      if (isValidCoordPair(conn.lat, conn.lon)) {
-        return { lat: conn.lat, lon: conn.lon, source: "gespeichert" };
-      }
-
-      if (fb && isValidCoordPair(fb.lat, fb.lon)) {
-        conn.lat = fb.lat;
-        conn.lon = fb.lon;
-        saveConfig();
-        return { lat: fb.lat, lon: fb.lon, source: "Fallback" };
-      }
-
+      if (isValidCoordPair(conn.lat, conn.lon)) return { lat: conn.lat, lon: conn.lon, source: "gespeichert" };
+      if (fb && isValidCoordPair(fb.lat, fb.lon)) { conn.lat = fb.lat; conn.lon = fb.lon; saveConfig(); return { lat: fb.lat, lon: fb.lon, source: "Fallback" }; }
       return null;
     }
 
@@ -1451,70 +1505,40 @@
         const route = json?.routes?.[0];
         const meters = Number(route?.distance);
         const seconds = Number(route?.duration);
-
         if (Number.isFinite(meters) && meters > 0) {
           const speedKmh = Number.isFinite(seconds) && seconds > 0 ? (meters / seconds) * 3.6 : 0;
-          const baseMinutes = (speedKmh >= 2.5 && speedKmh <= 5.8)
-            ? seconds / 60
-            : meters / WALK_METERS_PER_MIN;
+          const baseMinutes = (speedKmh >= 2.5 && speedKmh <= 5.8) ? seconds / 60 : meters / WALK_METERS_PER_MIN;
           const factor = meters > 2000 ? 1.08 : 1.0;
-          return {
-            meters,
-            minutes: Math.max(1, Math.round(baseMinutes * factor)),
-            kind: "Fußweg"
-          };
+          return { meters, minutes: Math.max(1, Math.round(baseMinutes * factor)), kind: "Fußweg" };
         }
       } catch (_) {}
-
       const airMeters = haversineMeters(fromLat, fromLon, toLat, toLon);
       const estWalkMeters = airMeters * 1.25;
-      return {
-        meters: estWalkMeters,
-        minutes: Math.max(1, Math.round(estWalkMeters / WALK_METERS_PER_MIN)),
-        kind: "Luftlinie (Fallback)"
-      };
+      return { meters: estWalkMeters, minutes: Math.max(1, Math.round(estWalkMeters / WALK_METERS_PER_MIN)), kind: "Luftlinie (Fallback)" };
     }
 
-    async function triggerWalkingCheck(cardIdx) {
-      const conn = config.connections[cardIdx];
+    async function triggerWalkingCheck(uid) {
+      const conn = config.connections.find(c => c.uid === uid);
       if (!conn) return;
-
       walkInfoByStationId.set(conn.id, { loading: true, text: "GPS & RMV-Koordinaten werden geprüft …" });
-      renderCards(lastLoadedState.items, lastLoadedState.mode);
-
+      rerenderFromState();
       try {
         const pos = await getCurrentPositionOnce();
-        const userLat = pos.coords.latitude;
-        const userLon = pos.coords.longitude;
-
         const stationCoords = await resolveStationCoords(conn, true);
         if (!stationCoords) {
-          const mapsQuery = encodeURIComponent(`${conn.title} Frankfurt`);
-          walkInfoByStationId.set(conn.id, {
-            error: true,
-            text: "Keine verifizierten Koordinaten für die Haltestelle gefunden.",
-            mapsUrl: `https://maps.apple.com/?q=${mapsQuery}`
-          });
-          renderCards(lastLoadedState.items, lastLoadedState.mode);
-          return;
+          walkInfoByStationId.set(conn.id, { error: true, text: "Keine verifizierten Koordinaten für die Haltestelle gefunden.", mapsUrl: `https://maps.apple.com/?q=${encodeURIComponent(`${conn.title} Frankfurt`)}` });
+          rerenderFromState(); return;
         }
-
-        const route = await fetchWalkingRoute(userLat, userLon, stationCoords.lat, stationCoords.lon);
-        const mapsUrl = `https://maps.apple.com/?saddr=${userLat},${userLon}&daddr=${stationCoords.lat},${stationCoords.lon}&dirflg=w`;
-
+        const route = await fetchWalkingRoute(pos.coords.latitude, pos.coords.longitude, stationCoords.lat, stationCoords.lon);
         walkInfoByStationId.set(conn.id, {
           minutes: route.minutes,
           text: `🚶 ${formatDistance(route.meters)} · ~${route.minutes} min (${route.kind}, Koord.: ${stationCoords.source})`,
-          mapsUrl
+          mapsUrl: `https://maps.apple.com/?saddr=${pos.coords.latitude},${pos.coords.longitude}&daddr=${stationCoords.lat},${stationCoords.lon}&dirflg=w`
         });
       } catch (err) {
-        const msg = err?.code === 1
-          ? "Standortzugriff abgelehnt."
-          : (err?.message || "GPS-Abfrage fehlgeschlagen.");
-        walkInfoByStationId.set(conn.id, { error: true, text: msg });
+        walkInfoByStationId.set(conn.id, { error: true, text: err?.code === 1 ? "Standortzugriff abgelehnt." : (err?.message || "GPS-Abfrage fehlgeschlagen.") });
       }
-
-      renderCards(lastLoadedState.items, lastLoadedState.mode);
+      rerenderFromState();
     }
 
     function buildShortcutAlarmUrl(minutes) {
@@ -1525,65 +1549,37 @@
     function findNextAlarmDeparture(candidateRows, leadMin) {
       const validRows = (candidateRows || []).filter(r => !r.cancelled && Number.isFinite(Number(r.min)));
       if (!validRows.length) return { status: "empty" };
-
       const skippedCount = validRows.filter(r => Number(r.min) <= leadMin).length;
       const target = validRows.find(r => Number(r.min) > leadMin);
-      if (!target) {
-        return { status: "too_close", earliest: validRows[0], count: validRows.length };
-      }
+      if (!target) return { status: "too_close", earliest: validRows[0], count: validRows.length };
       return { status: "ok", row: target, skippedCount };
     }
 
-    function triggerShortcutAlarm(cardIdx) {
-      const item = lastLoadedState.items[cardIdx];
-      if (!item) return;
-
-      const lead = getEffectiveAlarmLeadMinutes(item.conn.id);
+    function triggerShortcutAlarm(uid) {
+      const entry = lastLoadedState.byUid.get(uid);
+      if (!entry) return;
+      const lead = getEffectiveAlarmLeadMinutes(entry.conn.id);
       const leadMin = lead.totalLead;
-      const view = applyConnectionFilters(item.rawRows, item.conn);
+      const view = applyConnectionFilters(entry.rawRows, entry.conn);
       const match = findNextAlarmDeparture(view.allActiveRows, leadMin);
 
       if (match.status === "empty") {
-        alarmInfoByStationId.set(item.conn.id, {
-          error: true,
-          text: "Keine anstehende Abfahrt für einen Alarm gefunden."
-        });
-        renderCards(lastLoadedState.items, lastLoadedState.mode);
-        return;
+        alarmInfoByStationId.set(entry.conn.id, { error: true, text: "Keine anstehende Abfahrt für einen Alarm gefunden." });
+        rerenderFromState(); return;
       }
-
       if (match.status === "too_close") {
-        const leadDesc = lead.walkMinutes > 0
-          ? `${lead.baseLead}+${lead.walkMinutes}=${leadMin} min`
-          : `${leadMin} min`;
-        alarmInfoByStationId.set(item.conn.id, {
-          error: true,
-          text: `Alle geladenen Abfahrten sind unter ${leadDesc} (nächste: ${match.earliest.line} in ${Math.max(0, match.earliest.min)} min).`
-        });
-        renderCards(lastLoadedState.items, lastLoadedState.mode);
-        return;
+        const leadDesc = lead.walkMinutes > 0 ? `${lead.baseLead}+${lead.walkMinutes}=${leadMin} min` : `${leadMin} min`;
+        alarmInfoByStationId.set(entry.conn.id, { error: true, text: `Alle geladenen Abfahrten sind unter ${leadDesc} (nächste: ${match.earliest.line} in ${Math.max(0, match.earliest.min)} min).` });
+        rerenderFromState(); return;
       }
-
       const next = match.row;
       const alarmInMin = Number(next.min) - leadMin;
-      const targetTime = new Date(Date.now() + alarmInMin * 60000).toLocaleTimeString("de-DE", {
-        hour: "2-digit",
-        minute: "2-digit"
-      });
+      const targetTime = new Date(Date.now() + alarmInMin * 60000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
       const shortcutUrl = buildShortcutAlarmUrl(alarmInMin);
-      const walkNote = lead.walkMinutes > 0
-        ? ` · inkl. ${lead.walkMinutes} min Fußweg`
-        : "";
-      const skipNote = match.skippedCount > 0
-        ? ` · ${match.skippedCount} frühere übersprungen`
-        : "";
-
-      alarmInfoByStationId.set(item.conn.id, {
-        text: `⏰ Wecker in ${alarmInMin} min (um ${targetTime}) · ${next.line} um ${next.time}${walkNote}${skipNote}`,
-        shortcutUrl
-      });
-      renderCards(lastLoadedState.items, lastLoadedState.mode);
-
+      const walkNote = lead.walkMinutes > 0 ? ` · inkl. ${lead.walkMinutes} min Fußweg` : "";
+      const skipNote = match.skippedCount > 0 ? ` · ${match.skippedCount} frühere übersprungen` : "";
+      alarmInfoByStationId.set(entry.conn.id, { text: `⏰ Wecker in ${alarmInMin} min (um ${targetTime}) · ${next.line} um ${next.time}${walkNote}${skipNote}`, shortcutUrl });
+      rerenderFromState();
       window.location.href = shortcutUrl;
     }
 
@@ -1598,11 +1594,7 @@
       return samples.map(s => {
         const rt = new Date(now + s.min * 60000).toTimeString().slice(0, 5);
         const pl = new Date(now + s.sched * 60000).toTimeString().slice(0, 5);
-        return {
-          min: s.min, sortMin: s.min, time: rt,
-          schedTime: s.delay > 0 || s.cancelled ? pl : "",
-          line: s.line, direction: s.dir, track: s.track, delay: s.delay, cancelled: s.cancelled
-        };
+        return { min: s.min, sortMin: s.min, time: rt, schedTime: s.delay > 0 || s.cancelled ? pl : "", line: s.line, direction: s.dir, track: s.track, delay: s.delay, cancelled: s.cancelled };
       });
     }
 
@@ -1619,17 +1611,9 @@
       return s;
     }
 
-    function compactLabel(dir) {
-      return String(dir || "").replace(/^Frankfurt\s*\(Main\)\s*/i, "").trim();
-    }
-
-    function parseFilterList(text) {
-      return String(text || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
-    }
-
-    function normalizeLineToken(value) {
-      return String(value || "").toLowerCase().replace(/^(tram|str|bus)\s+/i, "").replace(/\s+/g, "");
-    }
+    function compactLabel(dir) { return String(dir || "").replace(/^Frankfurt\s*\(Main\)\s*/i, "").trim(); }
+    function parseFilterList(text) { return String(text || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean); }
+    function normalizeLineToken(value) { return String(value || "").toLowerCase().replace(/^(tram|str|bus)\s+/i, "").replace(/\s+/g, ""); }
 
     function detectTransportCategory(line) {
       const raw = String(line || "").trim().toLowerCase();
@@ -1657,10 +1641,7 @@
     function resolveTransportToggle(baseRows, conn) {
       const order = ["s", "u", "tram", "bus", "rail"];
       const counts = new Map();
-      for (const r of baseRows) {
-        const cat = detectTransportCategory(r.line);
-        counts.set(cat, (counts.get(cat) || 0) + 1);
-      }
+      for (const r of baseRows) { const cat = detectTransportCategory(r.line); counts.set(cat, (counts.get(cat) || 0) + 1); }
       const available = order.filter(k => (counts.get(k) || 0) > 0);
       const enabled = available.length >= 2;
       const activeMode = enabled && available.includes(conn.activeTransportMode) ? conn.activeTransportMode : "all";
@@ -1669,10 +1650,7 @@
 
     function resolveDirectionToggle(rowsForDir, conn) {
       const counts = new Map();
-      for (const r of rowsForDir) {
-        const key = String(r.direction || "").trim();
-        if (key) counts.set(key, (counts.get(key) || 0) + 1);
-      }
+      for (const r of rowsForDir) { const key = String(r.direction || "").trim(); if (key) counts.set(key, (counts.get(key) || 0) + 1); }
       const topDirs = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([dir]) => dir);
       const presetA = String(conn.dirPresetA || "").trim();
       const presetB = String(conn.dirPresetB || "").trim();
@@ -1687,21 +1665,13 @@
     function applyConnectionFilters(rawRows, conn) {
       const baseRows = filterBaseRows(rawRows, conn);
       const transport = resolveTransportToggle(baseRows, conn);
-      const transportRows = transport.activeMode !== "all"
-        ? baseRows.filter(r => detectTransportCategory(r.line) === transport.activeMode)
-        : baseRows;
+      const transportRows = transport.activeMode !== "all" ? baseRows.filter(r => detectTransportCategory(r.line) === transport.activeMode) : baseRows;
       const toggle = resolveDirectionToggle(transportRows, conn);
       const maxJourneys = clampJourneys(conn.maxJourneys, 6);
       const mode = toggle.enabled ? (conn.activeDirMode || "all") : "all";
-
       let activeRows = transportRows;
-      if (mode === "a" && toggle.filterA) {
-        const tokens = parseFilterList(toggle.filterA);
-        activeRows = transportRows.filter(r => tokens.some(t => String(r.direction || "").toLowerCase().includes(t)));
-      } else if (mode === "b" && toggle.filterB) {
-        const tokens = parseFilterList(toggle.filterB);
-        activeRows = transportRows.filter(r => tokens.some(t => String(r.direction || "").toLowerCase().includes(t)));
-      }
+      if (mode === "a" && toggle.filterA) { const tokens = parseFilterList(toggle.filterA); activeRows = transportRows.filter(r => tokens.some(t => String(r.direction || "").toLowerCase().includes(t))); }
+      else if (mode === "b" && toggle.filterB) { const tokens = parseFilterList(toggle.filterB); activeRows = transportRows.filter(r => tokens.some(t => String(r.direction || "").toLowerCase().includes(t))); }
       return { rows: activeRows.slice(0, maxJourneys), allActiveRows: activeRows, transport, toggle, activeMode: mode };
     }
 
@@ -1709,7 +1679,6 @@
       const list = Array.isArray(json?.Departure) ? json.Departure : [];
       const now = new Date();
       const nowMin = now.getHours() * 60 + now.getMinutes();
-
       const rows = list.map(item => {
         const planTime = String(item.time || "").slice(0, 5);
         const rtTime = String(item.rtTime || "").slice(0, 5);
@@ -1778,161 +1747,159 @@
       return `⏰ Wecker in ${next.min - leadMin} min (${leadLabel} vorher)${skipTag}`;
     }
 
-    function renderCards(items, mode) {
-      lastLoadedState = { items, mode };
+    function buildGroupPreview(groupConns, byUid, mode) {
+      let best = null;
+      for (const conn of groupConns) {
+        const entry = byUid.get(conn.uid);
+        if (!entry) continue;
+        const view = applyConnectionFilters(entry.rawRows, conn);
+        const next = view.rows.find(r => !r.cancelled) || view.rows[0];
+        if (next && (!best || next.min < best.min)) {
+          best = { min: next.min, line: next.line, dir: next.direction, cancelled: next.cancelled };
+        }
+      }
+      if (!best) return `<span class="card-preview">Keine Abfahrten</span>`;
+      const dep = best.min === 0 && !best.cancelled ? "Jetzt" : `${best.min} min`;
+      return `<span class="card-preview"><strong>${escapeHtml(dep)}</strong> · ${escapeHtml(best.line)} → ${escapeHtml(compactLabel(best.dir))} (${mode === "live" ? "Live" : "Demo"})</span>`;
+    }
+
+    function renderGroupedCards(byUid, mode) {
+      lastLoadedState = { byUid, mode };
       const area = document.getElementById("cardsArea");
+      const groups = config.groups.length ? config.groups : DEFAULT_GROUPS.map(normalizeGroup);
 
-      area.innerHTML = items.map((item, idx) => {
-        const view = applyConnectionFilters(item.rawRows, item.conn);
-        const rows = view.rows;
-        const isCollapsed = item.conn.collapsed !== false;
-        const cancelCount = rows.filter(r => r.cancelled).length;
-        const filterInfo = [
-          item.conn.lineFilter ? `Linien: ${item.conn.lineFilter}` : "",
-          item.conn.directionFilter ? `Ziel: ${item.conn.directionFilter}` : "",
-          view.transport.activeMode !== "all" ? `Art: ${TRANSPORT_LABELS[view.transport.activeMode] || view.transport.activeMode}` : ""
-        ].filter(Boolean).join(", ");
+      area.innerHTML = groups.map(grp => {
+        const groupConns = config.connections.filter(c => c.groupIds.includes(grp.id));
+        const isGroupCollapsed = grp.collapsed === true;
+        const dupCount = groupConns.filter(c => c.groupIds.length > 1).length;
+        const subText = `${groupConns.length} ${groupConns.length === 1 ? "Karte" : "Karten"}${dupCount > 0 ? ` · ${dupCount} auch in anderen Gruppen` : ""}`;
 
-        const summary = [
-          item.conn.subtitle || "",
-          mode === "live" ? `${rows.length} Abfahrten` : "Vorschau-Fahrplan",
-          cancelCount > 0 ? `${cancelCount} Ausfälle` : "",
-          filterInfo ? `Filter: ${filterInfo}` : ""
-        ].filter(Boolean).join(" · ");
+        const cardsHtml = groupConns.length
+          ? groupConns.map(conn => {
+              const entry = byUid.get(conn.uid) || { conn, rawRows: getDemoRows(), error: "" };
+              const view = applyConnectionFilters(entry.rawRows, conn);
+              const rows = view.rows;
+              const isCollapsed = isCardCollapsedInGroup(conn, grp.id);
+              const cancelCount = rows.filter(r => r.cancelled).length;
+              const filterInfo = [
+                conn.lineFilter ? `Linien: ${conn.lineFilter}` : "",
+                conn.directionFilter ? `Ziel: ${conn.directionFilter}` : "",
+                view.transport.activeMode !== "all" ? `Art: ${TRANSPORT_LABELS[view.transport.activeMode] || view.transport.activeMode}` : ""
+              ].filter(Boolean).join(", ");
+              const summary = [
+                conn.subtitle || "",
+                mode === "live" ? `${rows.length} Abfahrten` : "Vorschau-Fahrplan",
+                cancelCount > 0 ? `${cancelCount} Ausfälle` : "",
+                filterInfo ? `Filter: ${filterInfo}` : ""
+              ].filter(Boolean).join(" · ");
 
-        const walk = walkInfoByStationId.get(item.conn.id);
-        const walkHtml = walk
-          ? `<div class="walk-box ${walk.error ? "err" : ""}">
-               <span>${escapeHtml(walk.text)}</span>
-               ${walk.mapsUrl ? `<a href="${escapeHtml(walk.mapsUrl)}" target="_blank" rel="noopener">Route öffnen →</a>` : ""}
-             </div>`
-          : "";
+              const walk = walkInfoByStationId.get(conn.id);
+              const walkHtml = walk ? `<div class="walk-box ${walk.error ? "err" : ""}"><span>${escapeHtml(walk.text)}</span>${walk.mapsUrl ? `<a href="${escapeHtml(walk.mapsUrl)}" target="_blank" rel="noopener">Route öffnen →</a>` : ""}</div>` : "";
+              const alarm = alarmInfoByStationId.get(conn.id);
+              const alarmHtml = alarm ? `<div class="walk-box ${alarm.error ? "err" : "alarm"}"><span>${escapeHtml(alarm.text)}</span>${alarm.shortcutUrl ? `<a href="${escapeHtml(alarm.shortcutUrl)}">Erneut →</a>` : ""}</div>` : "";
 
-        const alarm = alarmInfoByStationId.get(item.conn.id);
-        const alarmHtml = alarm
-          ? `<div class="walk-box ${alarm.error ? "err" : "alarm"}">
-               <span>${escapeHtml(alarm.text)}</span>
-               ${alarm.shortcutUrl ? `<a href="${escapeHtml(alarm.shortcutUrl)}">Erneut →</a>` : ""}
-             </div>`
-          : "";
+              const transportHtml = view.transport.enabled
+                ? `<div class="mode-toggle" role="group"><button type="button" class="mode-toggle-btn ${view.transport.activeMode === "all" ? "active" : ""}" data-uid="${escapeHtml(conn.uid)}" data-transport-mode="all">Alle</button>${view.transport.options.map(opt => `<button type="button" class="mode-toggle-btn ${view.transport.activeMode === opt.key ? "active" : ""}" data-uid="${escapeHtml(conn.uid)}" data-transport-mode="${escapeHtml(opt.key)}">${escapeHtml(opt.label)}</button>`).join("")}</div>`
+                : "";
 
-        const transportHtml = view.transport.enabled
-          ? `<div class="mode-toggle" role="group">
-               <button type="button" class="mode-toggle-btn ${view.transport.activeMode === "all" ? "active" : ""}" data-card-idx="${idx}" data-transport-mode="all">Alle</button>
-               ${view.transport.options.map(opt => `<button type="button" class="mode-toggle-btn ${view.transport.activeMode === opt.key ? "active" : ""}" data-card-idx="${idx}" data-transport-mode="${escapeHtml(opt.key)}">${escapeHtml(opt.label)}</button>`).join("")}
-             </div>`
-          : "";
+              const toggleHtml = view.toggle.enabled
+                ? `<div class="dir-toggle" role="group"><button type="button" class="dir-toggle-btn ${view.activeMode === "all" ? "active" : ""}" data-uid="${escapeHtml(conn.uid)}" data-dir-mode="all">Alle</button><button type="button" class="dir-toggle-btn ${view.activeMode === "a" ? "active" : ""}" data-uid="${escapeHtml(conn.uid)}" data-dir-mode="a">→ ${escapeHtml(view.toggle.labelA)}</button><button type="button" class="dir-toggle-btn ${view.activeMode === "b" ? "active" : ""}" data-uid="${escapeHtml(conn.uid)}" data-dir-mode="b">→ ${escapeHtml(view.toggle.labelB)}</button></div>`
+                : "";
 
-        const toggleHtml = view.toggle.enabled
-          ? `<div class="dir-toggle" role="group">
-               <button type="button" class="dir-toggle-btn ${view.activeMode === "all" ? "active" : ""}" data-card-idx="${idx}" data-dir-mode="all">Alle</button>
-               <button type="button" class="dir-toggle-btn ${view.activeMode === "a" ? "active" : ""}" data-card-idx="${idx}" data-dir-mode="a">→ ${escapeHtml(view.toggle.labelA)}</button>
-               <button type="button" class="dir-toggle-btn ${view.activeMode === "b" ? "active" : ""}" data-card-idx="${idx}" data-dir-mode="b">→ ${escapeHtml(view.toggle.labelB)}</button>
-             </div>`
-          : "";
+              const rowsHtml = rows.length
+                ? rows.map(r => {
+                    const depLabel = r.min === 0 && !r.cancelled ? "Jetzt" : `${r.min} min`;
+                    const schedHtml = r.schedTime && r.schedTime !== r.time ? `<span class="sched-strike">${escapeHtml(r.schedTime)}</span>` : "";
+                    const cancelHtml = r.cancelled ? `<span class="cancel-tag">Ausfall</span>` : "";
+                    return `<tr class="${r.cancelled ? "row-cancel" : ""}"><td><div class="dep-min">${escapeHtml(depLabel)}</div><div class="dep-times"><span>${escapeHtml(r.time)}</span>${schedHtml}${cancelHtml}</div></td><td>${formatLineBadge(r.line)}</td><td><div class="dir-txt">${escapeHtml(r.direction)}</div></td><td class="num"><span class="track-txt">${escapeHtml(r.track)}</span></td></tr>`;
+                  }).join("")
+                : `<tr><td colspan="4" style="color:var(--muted);">Keine passenden Abfahrten gefunden.</td></tr>`;
 
-        const rowsHtml = rows.length
-          ? rows.map(r => {
-              const depLabel = r.min === 0 && !r.cancelled ? "Jetzt" : `${r.min} min`;
-              const schedHtml = r.schedTime && r.schedTime !== r.time ? `<span class="sched-strike">${escapeHtml(r.schedTime)}</span>` : "";
-              const cancelHtml = r.cancelled ? `<span class="cancel-tag">Ausfall</span>` : "";
+              const errHtml = entry.error ? `<div class="card-err">Hinweis: ${escapeHtml(entry.error)}</div>` : "";
+              const swipeHint = getSwipeHintText(view.allActiveRows, conn.id);
+              const gestureKey = `${grp.id}::${conn.uid}`;
+
               return `
-                <tr class="${r.cancelled ? "row-cancel" : ""}">
-                  <td><div class="dep-min">${escapeHtml(depLabel)}</div><div class="dep-times"><span>${escapeHtml(r.time)}</span>${schedHtml}${cancelHtml}</div></td>
-                  <td>${formatLineBadge(r.line)}</td>
-                  <td><div class="dir-txt">${escapeHtml(r.direction)}</div></td>
-                  <td class="num"><span class="track-txt">${escapeHtml(r.track)}</span></td>
-                </tr>`;
+                <div class="card-swipe-wrap" data-swipe-wrap="${escapeHtml(gestureKey)}">
+                  <div class="card-swipe-bg">${escapeHtml(swipeHint)}</div>
+                  <section class="card ${isCollapsed ? "collapsed" : "open"}" data-card-section="${escapeHtml(gestureKey)}">
+                    <button type="button" class="card-toggle" data-toggle-card-uid="${escapeHtml(conn.uid)}" data-group-id="${escapeHtml(grp.id)}" data-gesture-key="${escapeHtml(gestureKey)}" aria-expanded="${!isCollapsed}">
+                      <div class="card-toggle-main">
+                        <h2>${escapeHtml(conn.title)}</h2>
+                        <div class="card-sub">${escapeHtml(summary)}</div>
+                        ${buildCardPreview(rows, entry.error, mode)}
+                        ${alarmHtml}
+                        ${walkHtml}
+                      </div>
+                      <span class="chevron" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="card-body">
+                      ${transportHtml}
+                      ${toggleHtml}
+                      ${errHtml}
+                      <table>
+                        <thead><tr><th>Abfahrt</th><th>Linie</th><th>Ziel</th><th class="num">Gleis</th></tr></thead>
+                        <tbody>${rowsHtml}</tbody>
+                      </table>
+                    </div>
+                  </section>
+                </div>`;
             }).join("")
-          : `<tr><td colspan="4" style="color:var(--muted);">Keine passenden Abfahrten gefunden.</td></tr>`;
-
-        const errHtml = item.error ? `<div class="card-err">Fehler: ${escapeHtml(item.error)}</div>` : "";
-        const swipeHint = getSwipeHintText(view.allActiveRows, item.conn.id);
+          : `<div class="card-sub" style="padding:8px 4px;">Keine Karten in dieser Gruppe.</div>`;
 
         return `
-          <div class="card-swipe-wrap" data-swipe-wrap="${idx}">
-            <div class="card-swipe-bg">${escapeHtml(swipeHint)}</div>
-            <section class="card ${isCollapsed ? "collapsed" : "open"}" data-card-section="${idx}">
-              <button type="button" class="card-toggle" data-toggle-card="${idx}" aria-expanded="${!isCollapsed}">
-                <div class="card-toggle-main">
-                  <h2>${escapeHtml(item.conn.title)}</h2>
-                  <div class="card-sub">${escapeHtml(summary)}</div>
-                  ${buildCardPreview(rows, item.error, mode)}
-                  ${alarmHtml}
-                  ${walkHtml}
-                </div>
-                <span class="chevron" aria-hidden="true">▾</span>
-              </button>
-              <div class="card-body">
-                ${transportHtml}
-                ${toggleHtml}
-                ${errHtml}
-                <table>
-                  <thead><tr><th>Abfahrt</th><th>Linie</th><th>Ziel</th><th class="num">Gleis</th></tr></thead>
-                  <tbody>${rowsHtml}</tbody>
-                </table>
+          <section class="group-section ${isGroupCollapsed ? "collapsed" : "open"}" data-group-section="${escapeHtml(grp.id)}">
+            <button type="button" class="group-toggle" data-toggle-group="${escapeHtml(grp.id)}" aria-expanded="${!isGroupCollapsed}">
+              <div class="card-toggle-main">
+                <h2 class="group-title">${escapeHtml(grp.name)}</h2>
+                <div class="group-sub">${escapeHtml(subText)}</div>
+                ${buildGroupPreview(groupConns, byUid, mode)}
               </div>
-            </section>
-          </div>`;
+              <span class="chevron" aria-hidden="true">▾</span>
+            </button>
+            <div class="group-body">${cardsHtml}</div>
+          </section>`;
       }).join("");
 
-      area.querySelectorAll("[data-toggle-card]").forEach(btn => {
-        const cardIdx = Number(btn.getAttribute("data-toggle-card"));
+      area.querySelectorAll("[data-toggle-group]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const gid = btn.getAttribute("data-toggle-group");
+          const grp = config.groups.find(g => g.id === gid);
+          if (!grp) return;
+          grp.collapsed = grp.collapsed !== true;
+          saveConfig();
+          rerenderFromState();
+        });
+      });
+
+      area.querySelectorAll("[data-toggle-card-uid]").forEach(btn => {
+        const uid = btn.getAttribute("data-toggle-card-uid");
+        const groupId = btn.getAttribute("data-group-id");
+        const gestureKey = btn.getAttribute("data-gesture-key");
         const cardEl = btn.closest("[data-card-section]");
         const wrapEl = btn.closest("[data-swipe-wrap]");
 
-        let timer = null;
-        let longPressFired = false;
-        let swipeActive = false;
-        let swipeCommitted = false;
-        let startX = 0;
-        let startY = 0;
-        let deltaX = 0;
+        let timer = null, longPressFired = false, swipeActive = false, swipeCommitted = false, startX = 0, startY = 0, deltaX = 0;
 
-        const clearTimer = () => {
-          if (timer) { clearTimeout(timer); timer = null; }
-          cardEl?.classList.remove("long-pressing");
-        };
-
+        const clearTimer = () => { if (timer) { clearTimeout(timer); timer = null; } cardEl?.classList.remove("long-pressing"); };
         const resetSwipeVisuals = () => {
-          swipeActive = false;
-          deltaX = 0;
-          if (cardEl) {
-            cardEl.classList.remove("dragging");
-            cardEl.style.transform = "";
-          }
+          swipeActive = false; deltaX = 0;
+          if (cardEl) { cardEl.classList.remove("dragging"); cardEl.style.transform = ""; }
           wrapEl?.classList.remove("swiping", "swipe-ready");
         };
 
         const onStart = (x, y) => {
-          longPressFired = false;
-          swipeActive = false;
-          swipeCommitted = false;
-          startX = x;
-          startY = y;
-          deltaX = 0;
+          longPressFired = false; swipeActive = false; swipeCommitted = false; startX = x; startY = y; deltaX = 0;
           cardEl?.classList.add("long-pressing");
-          timer = setTimeout(() => {
-            longPressFired = true;
-            suppressedClickCards.add(cardIdx);
-            cardEl?.classList.remove("long-pressing");
-            triggerWalkingCheck(cardIdx);
-          }, LONG_PRESS_MS);
+          timer = setTimeout(() => { longPressFired = true; suppressedClickKeys.add(gestureKey); cardEl?.classList.remove("long-pressing"); triggerWalkingCheck(uid); }, LONG_PRESS_MS);
         };
 
         const onMove = (x, y, e) => {
-          const dx = x - startX;
-          const dy = y - startY;
-
+          const dx = x - startX; const dy = y - startY;
           if (!swipeActive) {
             if (Math.hypot(dx, dy) > 12) clearTimer();
-            if (dx > 14 && Math.abs(dx) > Math.abs(dy) * 1.25) {
-              swipeActive = true;
-              cardEl?.classList.add("dragging");
-              wrapEl?.classList.add("swiping");
-            }
+            if (dx > 14 && Math.abs(dx) > Math.abs(dy) * 1.25) { swipeActive = true; cardEl?.classList.add("dragging"); wrapEl?.classList.add("swiping"); }
           }
-
           if (swipeActive && cardEl) {
             if (e && e.cancelable) e.preventDefault();
             deltaX = Math.max(0, Math.min(140, dx));
@@ -1944,78 +1911,60 @@
         const onEnd = () => {
           clearTimer();
           const shouldTriggerAlarm = swipeActive && deltaX >= SWIPE_TRIGGER_PX;
-          if (swipeActive) {
-            suppressedClickCards.add(cardIdx);
-            swipeCommitted = shouldTriggerAlarm;
-          }
+          if (swipeActive) { suppressedClickKeys.add(gestureKey); swipeCommitted = shouldTriggerAlarm; }
           resetSwipeVisuals();
-          if (shouldTriggerAlarm) {
-            triggerShortcutAlarm(cardIdx);
-          }
+          if (shouldTriggerAlarm) triggerShortcutAlarm(uid);
         };
 
-        btn.addEventListener("touchstart", e => {
-          const t = e.touches?.[0];
-          if (!t) return;
-          onStart(t.clientX, t.clientY);
-        }, { passive: true });
-
-        btn.addEventListener("touchmove", e => {
-          const t = e.touches?.[0];
-          if (!t) return;
-          onMove(t.clientX, t.clientY, e);
-        }, { passive: false });
-
+        btn.addEventListener("touchstart", e => { const t = e.touches?.[0]; if (t) onStart(t.clientX, t.clientY); }, { passive: true });
+        btn.addEventListener("touchmove", e => { const t = e.touches?.[0]; if (t) onMove(t.clientX, t.clientY, e); }, { passive: false });
         btn.addEventListener("touchend", onEnd, { passive: true });
         btn.addEventListener("touchcancel", () => { clearTimer(); resetSwipeVisuals(); }, { passive: true });
-
         btn.addEventListener("mousedown", e => {
           if (e.button !== 0) return;
           onStart(e.clientX, e.clientY);
           const handleMove = ev => onMove(ev.clientX, ev.clientY, null);
-          const handleUp = () => {
-            window.removeEventListener("mousemove", handleMove);
-            window.removeEventListener("mouseup", handleUp);
-            onEnd();
-          };
-          window.addEventListener("mousemove", handleMove);
-          window.addEventListener("mouseup", handleUp);
+          const handleUp = () => { window.removeEventListener("mousemove", handleMove); window.removeEventListener("mouseup", handleUp); onEnd(); };
+          window.addEventListener("mousemove", handleMove); window.addEventListener("mouseup", handleUp);
         });
-
         btn.addEventListener("contextmenu", e => e.preventDefault());
-
         btn.addEventListener("click", () => {
-          if (longPressFired || swipeCommitted || suppressedClickCards.has(cardIdx)) {
-            suppressedClickCards.delete(cardIdx);
-            return;
-          }
-          if (!config.connections[cardIdx]) return;
-          config.connections[cardIdx].collapsed = config.connections[cardIdx].collapsed === false;
+          if (longPressFired || swipeCommitted || suppressedClickKeys.has(gestureKey)) { suppressedClickKeys.delete(gestureKey); return; }
+          const conn = config.connections.find(c => c.uid === uid);
+          if (!conn) return;
+          setCardCollapsedInGroup(conn, groupId, !isCardCollapsedInGroup(conn, groupId));
           saveConfig();
-          renderCards(lastLoadedState.items, lastLoadedState.mode);
+          rerenderFromState();
         });
       });
 
       area.querySelectorAll("[data-transport-mode]").forEach(btn => {
         btn.addEventListener("click", () => {
-          const cardIdx = Number(btn.getAttribute("data-card-idx"));
-          if (!config.connections[cardIdx]) return;
-          config.connections[cardIdx].activeTransportMode = btn.getAttribute("data-transport-mode");
-          config.connections[cardIdx].activeDirMode = "all";
-          saveConfig();
-          renderCards(lastLoadedState.items, lastLoadedState.mode);
+          const conn = config.connections.find(c => c.uid === btn.getAttribute("data-uid"));
+          if (!conn) return;
+          conn.activeTransportMode = btn.getAttribute("data-transport-mode");
+          conn.activeDirMode = "all";
+          saveConfig(); rerenderFromState();
         });
       });
 
       area.querySelectorAll("[data-dir-mode]").forEach(btn => {
         btn.addEventListener("click", () => {
-          const cardIdx = Number(btn.getAttribute("data-card-idx"));
-          if (!config.connections[cardIdx]) return;
-          config.connections[cardIdx].activeDirMode = btn.getAttribute("data-dir-mode");
-          saveConfig();
-          renderCards(lastLoadedState.items, lastLoadedState.mode);
+          const conn = config.connections.find(c => c.uid === btn.getAttribute("data-uid"));
+          if (!conn) return;
+          conn.activeDirMode = btn.getAttribute("data-dir-mode");
+          saveConfig(); rerenderFromState();
         });
       });
+    }
+
+    function rerenderFromState() {
+      const byUid = new Map();
+      for (const conn of config.connections) {
+        const prev = lastLoadedState.byUid.get(conn.uid);
+        byUid.set(conn.uid, { conn, rawRows: prev?.rawRows || getDemoRows(), error: prev?.error || "" });
+      }
+      renderGroupedCards(byUid, lastLoadedState.mode);
     }
 
     function setBadge(type, text) {
@@ -2029,6 +1978,33 @@
       area.innerHTML = html ? `<div class="banner">${html}</div>` : "";
     }
 
+    function getFetchSpec(conn) {
+      const hasFilters = Boolean(conn.lineFilter || conn.directionFilter);
+      const requestedLimit = hasFilters ? 60 : Math.max(30, clampJourneys(conn.maxJourneys, 6));
+      const durationMinutes = hasFilters ? 120 : 60;
+      const key = `${normalizeExtId(conn.id)}|${requestedLimit}|${durationMinutes}`;
+      return { key, requestedLimit, durationMinutes };
+    }
+
+    async function fetchDepartureBoardDeduped(conn, spec) {
+      if (inFlightFetches.has(spec.key)) {
+        return inFlightFetches.get(spec.key);
+      }
+      const promise = (async () => {
+        const resp = await fetchWithTimeout(buildRequestUrl(buildTargetUrl(conn.id, spec.requestedLimit, spec.durationMinutes)), FETCH_TIMEOUT_MS);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (data?.errorCode) throw new Error(`${data.errorText || "API Fehler"} (${data.errorCode})`);
+        const rows = parseDepartures(data);
+        lastGoodFetchByKey.set(spec.key, { rows, fetchedAt: Date.now() });
+        return rows;
+      })().finally(() => {
+        inFlightFetches.delete(spec.key);
+      });
+      inFlightFetches.set(spec.key, promise);
+      return promise;
+    }
+
     async function loadAll(forceAux = false) {
       const leadMin = getAlarmLeadMinutes();
       document.getElementById("appTitle").textContent = config.title || "Frankfurt Abfahrten";
@@ -2038,6 +2014,7 @@
       loadSp500(forceAux);
 
       const hasKey = Boolean(config.apiKey && config.apiKey.trim());
+      const byUid = new Map();
       if (!hasKey) {
         setBadge("demo", "Demo-Modus");
         setBanner(`
@@ -2045,101 +2022,178 @@
           <div>Hinterlege deinen RMV API-Key in den Einstellungen.</div>
           <a href="#" class="banner-link" id="openApiFromBanner">RMV API-Key jetzt eintragen →</a>
         `);
-        document.getElementById("openApiFromBanner")?.addEventListener("click", e => {
-          e.preventDefault();
-          openSettings("api");
-        });
-        renderCards(config.connections.map(conn => ({ conn, rawRows: getDemoRows(), error: "" })), "demo");
+        document.getElementById("openApiFromBanner")?.addEventListener("click", e => { e.preventDefault(); openSettings("api"); });
+        for (const conn of config.connections) byUid.set(conn.uid, { conn, rawRows: getDemoRows(), error: "" });
+        renderGroupedCards(byUid, "demo");
         return;
       }
 
-      const results = [];
-      let errorCount = 0;
-
+      const uniqueSpecs = new Map();
       for (const conn of config.connections) {
-        const hasFilters = Boolean(conn.lineFilter || conn.directionFilter);
-        const requestedLimit = hasFilters ? 100 : Math.max(60, clampJourneys(conn.maxJourneys, 6));
-        const durationMinutes = hasFilters ? 120 : 60;
-
-        try {
-          const resp = await fetchWithTimeout(buildRequestUrl(buildTargetUrl(conn.id, requestedLimit, durationMinutes)), 7000);
-          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-          const data = await resp.json();
-          if (data?.errorCode) throw new Error(`${data.errorText || "API Fehler"} (${data.errorCode})`);
-          results.push({ conn, rawRows: parseDepartures(data), error: "" });
-        } catch (err) {
-          errorCount++;
-          results.push({ conn, rawRows: getDemoRows(), error: err?.name === "AbortError" ? "Timeout (7s)" : (err?.message || String(err)) });
-        }
+        const spec = getFetchSpec(conn);
+        if (!uniqueSpecs.has(spec.key)) uniqueSpecs.set(spec.key, { conn, spec });
       }
 
-      if (errorCount === 0) { setBadge("live", "Live"); setBanner(""); }
-      else { setBadge("err", "API-Fehler"); setBanner(`<div class="banner-title">RMV API Abruf teilweise oder ganz fehlgeschlagen</div><div>Prüfe Stations-IDs und API-Key in den Einstellungen.</div>`); }
-      renderCards(results, errorCount === config.connections.length ? "demo" : "live");
+      const entries = [...uniqueSpecs.entries()];
+      const settled = await Promise.allSettled(
+        entries.map(([, { conn, spec }]) => fetchDepartureBoardDeduped(conn, spec))
+      );
+
+      const resultsByKey = new Map();
+      let errorCount = 0;
+      let cachedFallbackCount = 0;
+
+      settled.forEach((outcome, idx) => {
+        const [key] = entries[idx];
+        if (outcome.status === "fulfilled") {
+          resultsByKey.set(key, { rows: outcome.value, error: "" });
+        } else {
+          errorCount++;
+          const errMsg = outcome.reason?.name === "AbortError" ? "Timeout (12s)" : (outcome.reason?.message || String(outcome.reason));
+          const cached = lastGoodFetchByKey.get(key);
+          if (cached?.rows?.length) {
+            cachedFallbackCount++;
+            resultsByKey.set(key, { rows: cached.rows, error: `${errMsg} · letzter Live-Stand` });
+          } else {
+            resultsByKey.set(key, { rows: getDemoRows(), error: errMsg });
+          }
+        }
+      });
+
+      for (const conn of config.connections) {
+        const spec = getFetchSpec(conn);
+        const res = resultsByKey.get(spec.key) || { rows: getDemoRows(), error: "" };
+        byUid.set(conn.uid, { conn, rawRows: res.rows, error: res.error });
+      }
+
+      if (errorCount === 0) {
+        setBadge("live", "Live");
+        setBanner("");
+      } else if (cachedFallbackCount === errorCount) {
+        setBadge("live", "Live (Cache)");
+        setBanner(`<div class="banner-title">Teilweise Timeout/Fehler – letzter Live-Stand aktiv</div><div>${errorCount} eindeutige Station(en) konnten gerade nicht aktualisiert werden.</div>`);
+      } else {
+        setBadge("err", "API-Fehler");
+        setBanner(`<div class="banner-title">RMV API Abruf teilweise oder ganz fehlgeschlagen</div><div>Prüfe Stations-IDs, API-Key oder Netzverbindung.</div>`);
+      }
+
+      renderGroupedCards(byUid, errorCount === entries.length && cachedFallbackCount === 0 ? "demo" : "live");
+    }
+
+    function renderGroupsList() {
+      const list = document.getElementById("groupsList");
+      list.innerHTML = config.groups.map((g, idx) => `
+        <div class="row" style="margin-bottom:8px;">
+          <input type="text" value="${escapeHtml(g.name)}" data-group-rename="${idx}" style="flex:1;" />
+          <button class="btn sm danger" type="button" data-group-del="${idx}" ${config.groups.length <= 1 ? "disabled" : ""}>Löschen</button>
+        </div>
+      `).join("");
+
+      list.querySelectorAll("[data-group-rename]").forEach(inp => {
+        inp.addEventListener("change", () => {
+          const i = Number(inp.getAttribute("data-group-rename"));
+          const val = inp.value.trim();
+          if (val) { config.groups[i].name = val; saveConfig(); renderConnectionsList(); renderNewConnGroupsBox(); }
+        });
+      });
+
+      list.querySelectorAll("[data-group-del]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.getAttribute("data-group-del"));
+          if (config.groups.length <= 1) return;
+          const removedId = config.groups[i].id;
+          config.groups.splice(i, 1);
+          const fallbackId = config.groups[0].id;
+          for (const conn of config.connections) {
+            conn.groupIds = conn.groupIds.filter(gid => gid !== removedId);
+            if (!conn.groupIds.length) conn.groupIds = [fallbackId];
+          }
+          saveConfig(); renderGroupsList(); renderConnectionsList(); renderNewConnGroupsBox();
+        });
+      });
+    }
+
+    function renderNewConnGroupsBox() {
+      const box = document.getElementById("newConnGroupsBox");
+      if (!box) return;
+      box.innerHTML = config.groups.map((g, idx) => `
+        <label class="group-chip">
+          <input type="checkbox" data-new-conn-group="${escapeHtml(g.id)}" ${idx === 0 ? "checked" : ""} />
+          <span>${escapeHtml(g.name)}</span>
+        </label>
+      `).join("");
     }
 
     function renderConnectionsList() {
       const list = document.getElementById("connectionsList");
-      list.innerHTML = config.connections.map((c, idx) => `
-        <div class="conn-card">
-          <div class="conn-top">
-            <div>
-              <strong>${escapeHtml(c.title)}</strong><br/>
-              <span style="color:var(--muted);font-size:12px;">${escapeHtml(c.subtitle || "")} · ID ${escapeHtml(c.id)}</span>
+      list.innerHTML = config.connections.map((c, idx) => {
+        const chipsHtml = config.groups.map(g => {
+          const checked = c.groupIds.includes(g.id) ? "checked" : "";
+          return `<label class="group-chip"><input type="checkbox" data-conn-group-idx="${idx}" data-group-id="${escapeHtml(g.id)}" ${checked} /><span>${escapeHtml(g.name)}</span></label>`;
+        }).join("");
+
+        return `
+          <div class="conn-card">
+            <div class="conn-top">
+              <div>
+                <strong>${escapeHtml(c.title)}</strong><br/>
+                <span style="color:var(--muted);font-size:12px;">${escapeHtml(c.subtitle || "")} · ID ${escapeHtml(c.id)}</span>
+              </div>
+              <div class="conn-actions">
+                <button class="btn sm" data-up="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
+                <button class="btn sm" data-down="${idx}" ${idx === config.connections.length - 1 ? "disabled" : ""}>↓</button>
+                <button class="btn sm danger" data-del="${idx}" ${config.connections.length <= 1 ? "disabled" : ""}>Löschen</button>
+              </div>
             </div>
-            <div class="conn-actions">
-              <button class="btn sm" data-up="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
-              <button class="btn sm" data-down="${idx}" ${idx === config.connections.length - 1 ? "disabled" : ""}>↓</button>
-              <button class="btn sm danger" data-del="${idx}" ${config.connections.length <= 1 ? "disabled" : ""}>Löschen</button>
+            <div class="field"><label>Gruppen</label><div class="group-chips">${chipsHtml}</div></div>
+            <div class="grid-2">
+              <div><label>Max. Abfahrten (1–100)</label><input type="number" min="1" max="100" data-max="${idx}" value="${escapeHtml(c.maxJourneys ?? 6)}" /></div>
+              <div><label>Linien-Filter (Komma)</label><input type="text" data-lines="${idx}" value="${escapeHtml(c.lineFilter || "")}" /></div>
             </div>
-          </div>
-          <div class="grid-2">
-            <div><label>Max. Abfahrten (1–100)</label><input type="number" min="1" max="100" data-max="${idx}" value="${escapeHtml(c.maxJourneys ?? 6)}" /></div>
-            <div><label>Linien-Filter (Komma)</label><input type="text" data-lines="${idx}" value="${escapeHtml(c.lineFilter || "")}" /></div>
-          </div>
-          <div style="margin-top:8px;"><label>Richtungs-Filter dauerhaft (Komma)</label><input type="text" data-dirs="${idx}" value="${escapeHtml(c.directionFilter || "")}" /></div>
-          <div class="grid-2" style="margin-top:8px;">
-            <div><label>Toggle Richtung A (optional)</label><input type="text" data-dir-a="${idx}" value="${escapeHtml(c.dirPresetA || "")}" /></div>
-            <div><label>Toggle Richtung B (optional)</label><input type="text" data-dir-b="${idx}" value="${escapeHtml(c.dirPresetB || "")}" /></div>
-          </div>
-        </div>
-      `).join("");
+            <div style="margin-top:8px;"><label>Richtungs-Filter dauerhaft (Komma)</label><input type="text" data-dirs="${idx}" value="${escapeHtml(c.directionFilter || "")}" /></div>
+            <div class="grid-2" style="margin-top:8px;">
+              <div><label>Toggle Richtung A (optional)</label><input type="text" data-dir-a="${idx}" value="${escapeHtml(c.dirPresetA || "")}" /></div>
+              <div><label>Toggle Richtung B (optional)</label><input type="text" data-dir-b="${idx}" value="${escapeHtml(c.dirPresetB || "")}" /></div>
+            </div>
+          </div>`;
+      }).join("");
+
+      list.querySelectorAll("[data-conn-group-idx]").forEach(chk => {
+        chk.addEventListener("change", () => {
+          const i = Number(chk.getAttribute("data-conn-group-idx"));
+          const gid = chk.getAttribute("data-group-id");
+          const conn = config.connections[i];
+          if (!conn) return;
+          const set = new Set(conn.groupIds);
+          if (chk.checked) set.add(gid); else set.delete(gid);
+          if (!set.size) { set.add(config.groups[0].id); chk.checked = true; }
+          conn.groupIds = [...set];
+          saveConfig();
+        });
+      });
 
       list.querySelectorAll("[data-up]").forEach(btn => btn.addEventListener("click", () => {
-        const i = Number(btn.getAttribute("data-up"));
-        if (i <= 0) return;
+        const i = Number(btn.getAttribute("data-up")); if (i <= 0) return;
         [config.connections[i - 1], config.connections[i]] = [config.connections[i], config.connections[i - 1]];
         saveConfig(); renderConnectionsList();
       }));
       list.querySelectorAll("[data-down]").forEach(btn => btn.addEventListener("click", () => {
-        const i = Number(btn.getAttribute("data-down"));
-        if (i >= config.connections.length - 1) return;
+        const i = Number(btn.getAttribute("data-down")); if (i >= config.connections.length - 1) return;
         [config.connections[i], config.connections[i + 1]] = [config.connections[i + 1], config.connections[i]];
         saveConfig(); renderConnectionsList();
       }));
       list.querySelectorAll("[data-del]").forEach(btn => btn.addEventListener("click", () => {
-        const i = Number(btn.getAttribute("data-del"));
-        if (config.connections.length <= 1) return;
-        config.connections.splice(i, 1);
-        saveConfig(); renderConnectionsList();
+        const i = Number(btn.getAttribute("data-del")); if (config.connections.length <= 1) return;
+        config.connections.splice(i, 1); saveConfig(); renderConnectionsList();
       }));
       list.querySelectorAll("[data-max]").forEach(inp => inp.addEventListener("change", () => {
-        const i = Number(inp.getAttribute("data-max"));
-        const val = clampJourneys(inp.value, 6);
+        const i = Number(inp.getAttribute("data-max")); const val = clampJourneys(inp.value, 6);
         inp.value = String(val); config.connections[i].maxJourneys = val; saveConfig();
       }));
-      list.querySelectorAll("[data-lines]").forEach(inp => inp.addEventListener("change", () => {
-        config.connections[Number(inp.getAttribute("data-lines"))].lineFilter = inp.value.trim(); saveConfig();
-      }));
-      list.querySelectorAll("[data-dirs]").forEach(inp => inp.addEventListener("change", () => {
-        config.connections[Number(inp.getAttribute("data-dirs"))].directionFilter = inp.value.trim(); saveConfig();
-      }));
-      list.querySelectorAll("[data-dir-a]").forEach(inp => inp.addEventListener("change", () => {
-        config.connections[Number(inp.getAttribute("data-dir-a"))].dirPresetA = inp.value.trim(); saveConfig();
-      }));
-      list.querySelectorAll("[data-dir-b]").forEach(inp => inp.addEventListener("change", () => {
-        config.connections[Number(inp.getAttribute("data-dir-b"))].dirPresetB = inp.value.trim(); saveConfig();
-      }));
+      list.querySelectorAll("[data-lines]").forEach(inp => inp.addEventListener("change", () => { config.connections[Number(inp.getAttribute("data-lines"))].lineFilter = inp.value.trim(); saveConfig(); }));
+      list.querySelectorAll("[data-dirs]").forEach(inp => inp.addEventListener("change", () => { config.connections[Number(inp.getAttribute("data-dirs"))].directionFilter = inp.value.trim(); saveConfig(); }));
+      list.querySelectorAll("[data-dir-a]").forEach(inp => inp.addEventListener("change", () => { config.connections[Number(inp.getAttribute("data-dir-a"))].dirPresetA = inp.value.trim(); saveConfig(); }));
+      list.querySelectorAll("[data-dir-b]").forEach(inp => inp.addEventListener("change", () => { config.connections[Number(inp.getAttribute("data-dir-b"))].dirPresetB = inp.value.trim(); saveConfig(); }));
     }
 
     function openSettings(tab = "connections") {
@@ -2149,6 +2203,8 @@
       document.getElementById("showSp500Checkbox").checked = config.showSp500 !== false;
       document.getElementById("proxyModeSelect").value = FIXED_PROXY_MODE;
       document.getElementById("customProxyInput").value = FIXED_WORKER_URL;
+      renderGroupsList();
+      renderNewConnGroupsBox();
       renderConnectionsList();
       switchTab(tab);
       document.getElementById("settingsModal").classList.add("open");
@@ -2160,8 +2216,28 @@
       document.getElementById("tab-api").classList.toggle("hidden", tab !== "api");
     }
 
-    document.getElementById("expandAllBtn").addEventListener("click", () => { config.connections.forEach(c => { c.collapsed = false; }); saveConfig(); renderCards(lastLoadedState.items, lastLoadedState.mode); });
-    document.getElementById("collapseAllBtn").addEventListener("click", () => { config.connections.forEach(c => { c.collapsed = true; }); saveConfig(); renderCards(lastLoadedState.items, lastLoadedState.mode); });
+    document.getElementById("addGroupBtn").addEventListener("click", () => {
+      const inp = document.getElementById("newGroupNameInput");
+      const name = inp.value.trim();
+      if (!name) return;
+      const id = `grp_${Date.now().toString(36)}`;
+      config.groups.push({ id, name, collapsed: false });
+      inp.value = "";
+      saveConfig(); renderGroupsList(); renderNewConnGroupsBox(); renderConnectionsList();
+    });
+
+    document.getElementById("expandAllBtn").addEventListener("click", () => {
+      config.groups.forEach(g => { g.collapsed = false; });
+      config.connections.forEach(c => { c.collapsed = false; c.cardCollapsedByGroup = {}; });
+      saveConfig(); rerenderFromState();
+    });
+
+    document.getElementById("collapseAllBtn").addEventListener("click", () => {
+      config.groups.forEach(g => { g.collapsed = true; });
+      config.connections.forEach(c => { c.collapsed = true; c.cardCollapsedByGroup = {}; });
+      saveConfig(); rerenderFromState();
+    });
+
     document.getElementById("settingsBtn").addEventListener("click", () => openSettings("connections"));
     document.getElementById("closeSettingsBtn").addEventListener("click", () => { document.getElementById("settingsModal").classList.remove("open"); loadAll(false); });
     document.getElementById("refreshBtn").addEventListener("click", () => loadAll(true));
@@ -2171,7 +2247,7 @@
 
     document.getElementById("exportJsonBtn").addEventListener("click", () => {
       document.getElementById("ioJsonTextarea").value = JSON.stringify(buildExportPayload(), null, 2);
-      setIoStatus(`${config.connections.length} Verbindungen exportiert.`, "ok");
+      setIoStatus(`${config.groups.length} Gruppen & ${config.connections.length} Verbindungen exportiert.`, "ok");
     });
 
     document.getElementById("copyJsonBtn").addEventListener("click", async () => {
@@ -2192,12 +2268,9 @@
     });
 
     document.getElementById("importFileInput").addEventListener("change", async e => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        document.getElementById("ioJsonTextarea").value = await file.text();
-        setIoStatus(`Datei "${file.name}" geladen. Jetzt Ersetzen oder Anhängen wählen.`, "ok");
-      } catch (err) { setIoStatus(`Datei konnte nicht gelesen werden: ${err?.message || err}`, "err"); }
+      const file = e.target.files?.[0]; if (!file) return;
+      try { document.getElementById("ioJsonTextarea").value = await file.text(); setIoStatus(`Datei "${file.name}" geladen. Jetzt Ersetzen oder Anhängen wählen.`, "ok"); }
+      catch (err) { setIoStatus(`Datei konnte nicht gelesen werden: ${err?.message || err}`, "err"); }
       finally { e.target.value = ""; }
     });
 
@@ -2205,11 +2278,22 @@
       const raw = document.getElementById("ioJsonTextarea").value.trim();
       if (!raw) { setIoStatus("Bitte zuerst JSON einfügen oder eine Datei laden.", "err"); return; }
       try {
-        const imported = parseImportedConnections(raw);
-        if (appendMode) config.connections = [...config.connections, ...imported.connections];
-        else { config.connections = imported.connections; if (imported.title) config.title = imported.title; }
-        saveConfig(); renderConnectionsList();
-        setIoStatus(appendMode ? `${imported.connections.length} Verbindungen angehängt.` : `${imported.connections.length} Verbindungen importiert.`, "ok");
+        const imported = parseImportedData(raw);
+        if (appendMode) {
+          const existingIds = new Set(config.groups.map(g => g.id));
+          for (const g of imported.groups) { if (!existingIds.has(g.id)) { config.groups.push(g); existingIds.add(g.id); } }
+          const validIds = new Set(config.groups.map(g => g.id));
+          const added = imported.rawConnections.map((c, i) => normalizeConnection({ ...c, uid: `imp_${Date.now()}_${i}` }, validIds, i)).filter(c => c.id);
+          config.connections = [...config.connections, ...added];
+          setIoStatus(`${added.length} Verbindungen angehängt.`, "ok");
+        } else {
+          const migrated = ensureGroupsAndConnections(imported.groups, imported.rawConnections);
+          config.groups = migrated.groups;
+          config.connections = migrated.connections;
+          if (imported.title) config.title = imported.title;
+          setIoStatus(`${config.groups.length} Gruppen & ${config.connections.length} Verbindungen importiert.`, "ok");
+        }
+        saveConfig(); renderGroupsList(); renderNewConnGroupsBox(); renderConnectionsList();
       } catch (err) { setIoStatus(`Import fehlgeschlagen: ${err?.message || err}`, "err"); }
     }
 
@@ -2226,15 +2310,19 @@
     document.getElementById("addConnBtn").addEventListener("click", () => {
       const titleEl = document.getElementById("connTitle");
       const title = titleEl.value.trim();
-      const subtitle = document.getElementById("connSubtitle").value.trim();
       const id = document.getElementById("connId").value.trim();
       if (!title || !id) return;
+      const selectedGroups = [...document.querySelectorAll("[data-new-conn-group]:checked")].map(el => el.getAttribute("data-new-conn-group"));
       const lat = parseCoord(titleEl.dataset.lat);
       const lon = parseCoord(titleEl.dataset.lon);
       const valid = isValidCoordPair(lat, lon);
       const fallback = FALLBACK_COORDS[id];
-      config.connections.push({
-        id, title, subtitle,
+      config.connections.push(normalizeConnection({
+        uid: `conn_${Date.now().toString(36)}`,
+        id,
+        title,
+        subtitle: document.getElementById("connSubtitle").value.trim(),
+        groupIds: selectedGroups.length ? selectedGroups : [config.groups[0].id],
         maxJourneys: clampJourneys(document.getElementById("connMax").value, 6),
         lineFilter: document.getElementById("connLineFilter").value.trim(),
         directionFilter: document.getElementById("connDirFilter").value.trim(),
@@ -2243,11 +2331,10 @@
         activeDirMode: "all", activeTransportMode: "all", collapsed: true,
         lat: valid ? lat : (fallback ? fallback.lat : null),
         lon: valid ? lon : (fallback ? fallback.lon : null)
-      });
+      }));
       saveConfig();
       titleEl.value = ""; titleEl.dataset.lat = ""; titleEl.dataset.lon = "";
-      document.getElementById("connSubtitle").value = "";
-      document.getElementById("connId").value = "";
+      document.getElementById("connSubtitle").value = ""; document.getElementById("connId").value = "";
       renderConnectionsList();
     });
 
@@ -2262,19 +2349,13 @@
       saveConfig();
     }
 
-    document.getElementById("saveApiBtn").addEventListener("click", () => {
-      persistApiTabSettings();
-      document.getElementById("settingsModal").classList.remove("open");
-      loadAll(false);
-    });
-
+    document.getElementById("saveApiBtn").addEventListener("click", () => { persistApiTabSettings(); document.getElementById("settingsModal").classList.remove("open"); loadAll(false); });
     document.getElementById("testApiBtn").addEventListener("click", async () => {
       persistApiTabSettings();
       const diag = document.getElementById("diagBox");
       diag.classList.remove("hidden"); diag.textContent = "Teste Verbindung …";
       try {
-        const reqUrl = buildRequestUrl(buildTargetUrl(config.connections[0]?.id || "3000001", 2));
-        const resp = await fetchWithTimeout(reqUrl, 7000);
+        const resp = await fetchWithTimeout(buildRequestUrl(buildTargetUrl(config.connections[0]?.id || "3000001", 2)), FETCH_TIMEOUT_MS);
         diag.textContent = `HTTP ${resp.status}\nAntwort: ${(await resp.text()).slice(0, 280)}`;
       } catch (err) { diag.textContent = `Fehler: ${err?.message || String(err)}`; }
     });
